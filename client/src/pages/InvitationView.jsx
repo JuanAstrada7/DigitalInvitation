@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, Link } from "react-router-dom";
 import Swal from "sweetalert2";
 import Countdown from "../components/Countdown";
 import Gallery from "../components/Gallery";
@@ -124,6 +124,12 @@ export default function InvitationView() {
   const mutedClass = theme?.mutedClass || "text-muted";
   const isDraft = invitation?.status === "draft";
   const isActive = invitation?.status === "active";
+  const isDemo = Boolean(invitation?.slug?.startsWith("demo-"));
+  const templateName = invitation?.templateId || theme.label;
+  const eventTypeParam = eventData.eventType || "wedding";
+  const requestUrl = `/solicitar?modelo=${encodeURIComponent(
+    templateName
+  )}&evento=${encodeURIComponent(eventTypeParam)}`;
 
   const shareOnWhatsApp = () => {
     const publicUrl = `${window.location.origin}/${invitation.slug}`;
@@ -136,6 +142,29 @@ export default function InvitationView() {
 
   return (
     <div style={theme.pageStyle}>
+      {isDemo && (
+        <div
+          className="bg-dark text-white py-2 px-3 border-bottom border-secondary sticky-top"
+          style={{ zIndex: 1030 }}
+        >
+          <div className="container d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div className="d-flex align-items-center gap-2">
+              <Link to="/" className="btn btn-outline-light btn-sm">
+                ← Volver al catálogo
+              </Link>
+              <span className="small text-white-50 d-none d-sm-inline">
+                Demo • Plantilla{" "}
+                <strong className="text-white">{templateName}</strong>
+              </span>
+            </div>
+
+            <Link to={requestUrl} className="btn btn-warning btn-sm fw-semibold">
+              Solicitar este modelo
+            </Link>
+          </div>
+        </div>
+      )}
+
       <main className="container py-5">
         {isDraft && (
           <div className="alert alert-warning border-warning mb-4" role="alert">
@@ -150,7 +179,7 @@ export default function InvitationView() {
             <span className={`${mutedClass} small`}>Slug: {invitation.slug}</span>
             <div className="d-flex flex-wrap align-items-center gap-2">
               <span className={theme.badgeClass}>
-                Plantilla: {invitation.templateId || theme.label}
+                Plantilla: {templateName}
               </span>
               {isActive && (
                 <button
@@ -191,7 +220,10 @@ export default function InvitationView() {
           eventDate={eventData.eventDate}
           eventTitle={eventData.title}
         />
-        <GiftRegistrySection giftRegistry={invitation.giftRegistry} theme={theme} />
+        <GiftRegistrySection
+          giftRegistry={invitation.giftRegistry}
+          theme={theme}
+        />
 
         {isActive ? (
           <RsvpForm slug={invitation.slug} theme={theme} />
