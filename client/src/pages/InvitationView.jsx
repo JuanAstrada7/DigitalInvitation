@@ -104,7 +104,7 @@ export default function InvitationView() {
 
   if (loading) {
     return (
-      <div style={{ backgroundColor: "#faf9f6", minHeight: "100vh" }}>
+      <div className="app-surface">
         <main className="container py-5">
           <div className="card border shadow-none rounded-0 p-4 p-md-5 bg-white">
             <p className="mb-0 text-muted">Cargando invitación...</p>
@@ -116,7 +116,7 @@ export default function InvitationView() {
 
   if (error) {
     return (
-      <div style={{ backgroundColor: "#faf9f6", minHeight: "100vh" }}>
+      <div className="app-surface">
         <main className="container py-5">
           <div className="card border shadow-none rounded-0 p-4 p-md-5 bg-white">
             <p className="mb-0 text-danger fw-semibold">Error: {error}</p>

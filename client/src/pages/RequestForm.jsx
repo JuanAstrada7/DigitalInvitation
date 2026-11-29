@@ -154,7 +154,7 @@ export default function RequestForm() {
       }\n• Fecha: ${eventDate || "A definir"}\n• Mi nombre: ${hostName || ""}`;
 
   return (
-    <div style={{ backgroundColor: "#faf9f6", minHeight: "100vh" }}>
+    <div className="app-surface">
       <nav className="navbar bg-white border-bottom py-3">
         <div className="container">
           <Link className="navbar-brand fw-bold" to="/">

@@ -15,7 +15,7 @@ export default function Catalog() {
       : CATALOG_MODELS.filter((m) => m.eventType === selectedCategory);
 
   return (
-    <div style={{ backgroundColor: "#faf9f6", minHeight: "100vh" }}>
+    <div className="app-surface">
       <nav className="navbar navbar-expand-lg bg-white border-bottom py-3 sticky-top">
         <div className="container">
           <Link className="navbar-brand fw-bold" to="/">
