@@ -1,9 +1,26 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-export default function MusicPlayer({ musicUrl, theme }) {
+export default function MusicPlayer({ musicUrl, theme, playSignal = 0 }) {
   const [hasError, setHasError] = useState(false);
+  const audioRef = useRef(null);
 
   const cleanUrl = typeof musicUrl === "string" ? musicUrl.trim() : "";
+
+  useEffect(() => {
+    setHasError(false);
+  }, [cleanUrl]);
+
+  useEffect(() => {
+    if (!playSignal || !audioRef.current || hasError || !cleanUrl) return;
+    audioRef.current.load();
+    const playPromise = audioRef.current.play();
+    if (playPromise && typeof playPromise.catch === "function") {
+      playPromise.catch(() => {
+        // Si el navegador bloquea autoplay, el usuario puede darle play manual
+      });
+    }
+  }, [playSignal, hasError, cleanUrl]);
+
   if (!cleanUrl || hasError) return null;
 
   const mutedClass = theme?.mutedClass || "text-muted";
@@ -11,10 +28,17 @@ export default function MusicPlayer({ musicUrl, theme }) {
   return (
     <div className={`${theme.cardClass} mt-4`}>
       <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-        <h2 className="h5 mb-0">Música del evento</h2>
+        <div>
+          <h2 className="h5 mb-0">Música del evento</h2>
+          <p className={`small mb-0 ${mutedClass}`}>
+            La música de fondo acompaña la experiencia; dale play si no se
+            inició automáticamente.
+          </p>
+        </div>
         <span className={`small ${mutedClass}`}>Reproductor de audio</span>
       </div>
       <audio
+        ref={audioRef}
         controls
         preload="none"
         src={cleanUrl}
