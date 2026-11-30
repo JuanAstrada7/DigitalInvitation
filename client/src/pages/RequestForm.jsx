@@ -17,6 +17,10 @@ function generateSlugFromTitle(title) {
   return `${base || "invitacion"}-${suffix}`;
 }
 
+function isDirectImageUrl(url) {
+  return /^https?:\/\/.+\.(jpg|jpeg|png|webp|gif|avif)(\?.*)?$/i.test(url);
+}
+
 export default function RequestForm() {
   const [searchParams] = useSearchParams();
   const initialTemplate = searchParams.get("modelo") || "Vintage";
@@ -47,8 +51,17 @@ export default function RequestForm() {
   const normalizedTemplate = String(templateId || "").trim().toLowerCase();
   const selectedModel =
     CATALOG_MODELS.find(
-      (m) => String(m.templateId || "").trim().toLowerCase() === normalizedTemplate
-    ) || CATALOG_MODELS[0];
+      (m) =>
+        String(m.templateId || "").trim().toLowerCase() === normalizedTemplate &&
+        m.eventType === eventType
+    ) ||
+    CATALOG_MODELS.find(
+      (m) =>
+        String(m.templateId || "").trim().toLowerCase() === normalizedTemplate
+    ) ||
+    CATALOG_MODELS[0];
+
+  const isDarkPreview = selectedModel.bgPreview?.toLowerCase() === "#18141c";
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -67,17 +80,7 @@ export default function RequestForm() {
     const galleryImages = photosFolderOrUrls
       .split("\n")
       .map((line) => line.trim())
-      .filter((line) => /^https?:\/\//i.test(line));
-
-    const extraNotes = [
-      welcomeMessage.trim(),
-      musicReference.trim() ? `Música solicitada: ${musicReference.trim()}` : "",
-      photosFolderOrUrls.trim() && galleryImages.length === 0
-        ? `Fotos / Drive: ${photosFolderOrUrls.trim()}`
-        : "",
-    ]
-      .filter(Boolean)
-      .join(" | ");
+      .filter((line) => isDirectImageUrl(line));
 
     const locations = {};
     if (ceremonyPlace.trim()) {
@@ -109,11 +112,15 @@ export default function RequestForm() {
           .filter(Boolean),
         eventDate: new Date(eventDate).toISOString(),
         dressCode: dressCode.trim() || "Elegante",
-        welcomeMessage: extraNotes,
-        musicUrl: /^https?:\/\/.*\.mp3$/i.test(musicReference.trim())
+        welcomeMessage: welcomeMessage.trim(),
+        musicUrl: /^https?:\/\/.*\.mp3(\?.*)?$/i.test(musicReference.trim())
           ? musicReference.trim()
           : "",
         galleryImages,
+      },
+      productionNotes: {
+        musicReference: musicReference.trim(),
+        photosReference: photosFolderOrUrls.trim(),
       },
       locations,
       giftRegistry: {
@@ -132,7 +139,7 @@ export default function RequestForm() {
       Swal.fire({
         icon: "success",
         title: "¡Solicitud enviada!",
-        text: "Ya registramos tu pedido. Podés abrir WhatsApp para avisarnos o ver tu vista previa inicial.",
+        text: "Ya registramos tu pedido. Podés abrir WhatsApp para avisarnos o ver tu borrador preliminar.",
       });
     } catch (err) {
       Swal.fire({
@@ -145,10 +152,19 @@ export default function RequestForm() {
     }
   }
 
+  const extraReferences = [
+    musicReference.trim() ? `• Música: ${musicReference.trim()}` : "",
+    photosFolderOrUrls.trim() ? `• Fotos/Drive: ${photosFolderOrUrls.trim()}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+
   const whatsappSummaryText = createdOrder
     ? `¡Hola! Acabo de enviar mi solicitud de invitación digital.\n• Código: ${
         createdOrder.slug
-      }\n• Modelo: ${templateId}\n• Evento: ${title}\n• Nombre: ${hostName}\nQuedo a la espera del demo para revisarlo.`
+      }\n• Modelo: ${selectedModel.name} (${templateId})\n• Evento: ${title}\n• Nombre: ${hostName}${
+        extraReferences ? `\n${extraReferences}` : ""
+      }\nQuedo a la espera del demo para revisarlo.`
     : `¡Hola! Quiero pedir el modelo *${selectedModel.name}* (${templateId}).\n• Evento: ${
         title || "A definir"
       }\n• Fecha: ${eventDate || "A definir"}\n• Mi nombre: ${hostName || ""}`;
@@ -178,11 +194,19 @@ export default function RequestForm() {
       <main className="container py-5" style={{ maxWidth: "820px" }}>
         {createdOrder ? (
           <div className="card border shadow-sm p-4 p-md-5 bg-white text-center">
+            <span className="badge text-bg-success mx-auto mb-3 px-3 py-2">
+              Solicitud registrada
+            </span>
             <h1 className="h3 mb-2">¡Recibimos los datos de tu invitación!</h1>
-            <p className="text-muted mb-4">
-              Armamos tu borrador inicial con el código{" "}
-              <strong>{createdOrder.slug}</strong>. Envianos el aviso por WhatsApp
-              así terminamos de personalizar las fotos y la música y te pasamos el
+            <p className="text-muted mb-3">
+              Armamos tu borrador preliminar con el código{" "}
+              <strong>{createdOrder.slug}</strong>. Es un adelanto inicial con tus
+              datos básicos: <strong>la música, las fotos y la confirmación de
+              invitados (RSVP)</strong> se terminan de incorporar al armar el demo y
+              se habilitan al activar la invitación.
+            </p>
+            <p className="text-muted small mb-4">
+              Avisanos por WhatsApp para coordinar los últimos detalles y pasarte el
               demo final antes del pago.
             </p>
 
@@ -231,6 +255,36 @@ export default function RequestForm() {
               </a>
             </div>
 
+            <div
+              className="p-3 rounded border mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3"
+              style={{
+                backgroundColor: selectedModel.bgPreview,
+                color: isDarkPreview ? "#f8f4fb" : selectedModel.accentColor,
+              }}
+            >
+              <div>
+                <div className="small text-uppercase fw-semibold opacity-75">
+                  Modelo seleccionado • {selectedModel.categoryLabel}
+                </div>
+                <div className="fw-bold fs-6">
+                  {selectedModel.name}{" "}
+                  <span className="fw-normal opacity-75">
+                    (Plantilla {selectedModel.templateId})
+                  </span>
+                </div>
+              </div>
+              <Link
+                to={`/${selectedModel.demoSlug}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`btn btn-sm ${
+                  isDarkPreview ? "btn-outline-light" : "btn-outline-dark"
+                }`}
+              >
+                Ver demo en nueva pestaña ↗
+              </Link>
+            </div>
+
             <form onSubmit={handleSubmit}>
               <div className="row g-3 mb-3">
                 <div className="col-md-6">
@@ -240,11 +294,19 @@ export default function RequestForm() {
                     value={templateId}
                     onChange={(e) => setTemplateId(e.target.value)}
                   >
-                    {TEMPLATE_OPTIONS.map((tpl) => (
-                      <option key={tpl.id} value={tpl.id}>
-                        {tpl.label}
-                      </option>
-                    ))}
+                    {TEMPLATE_OPTIONS.map((tpl) => {
+                      const matchingModel = CATALOG_MODELS.find(
+                        (m) =>
+                          m.templateId.toLowerCase() === tpl.id.toLowerCase()
+                      );
+                      return (
+                        <option key={tpl.id} value={tpl.id}>
+                          {matchingModel
+                            ? `${tpl.label} — ${matchingModel.name}`
+                            : tpl.label}
+                        </option>
+                      );
+                    })}
                   </select>
                 </div>
                 <div className="col-md-6">

@@ -8,8 +8,6 @@ import {
   updateGuestPayment,
   getGuestsExportUrl,
   getAdminToken,
-  setAdminToken,
-  clearAdminToken,
 } from "../services/api";
 
 const PAYMENT_STATUS_OPTIONS = [
@@ -18,6 +16,33 @@ const PAYMENT_STATUS_OPTIONS = [
   { value: "paid", label: "Pagado" },
   { value: "exempt", label: "Sin cargo" },
 ];
+
+function getStoredHostToken(slug) {
+  if (!slug) return "";
+  try {
+    return localStorage.getItem(`host_token_${slug}`) || "";
+  } catch {
+    return "";
+  }
+}
+
+function setStoredHostToken(slug, token) {
+  if (!slug || !token) return;
+  try {
+    localStorage.setItem(`host_token_${slug}`, token);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function clearStoredHostToken(slug) {
+  if (!slug) return;
+  try {
+    localStorage.removeItem(`host_token_${slug}`);
+  } catch {
+    // ignore storage errors
+  }
+}
 
 function toDatetimeLocalValue(isoDate) {
   if (!isoDate) return "";
@@ -33,13 +58,6 @@ function formatGalleryForInput(galleryImages) {
     .map((item) => (typeof item === "string" ? item : item?.url || ""))
     .filter(Boolean)
     .join("\n");
-}
-
-function normalizeLocationsForEditor(locations) {
-  if (!locations || typeof locations !== "object") {
-    return { ceremony: {}, party: {} };
-  }
-  return locations;
 }
 
 function GuestPaymentRow({ guest, slug, token, onSaved }) {
@@ -173,13 +191,16 @@ export default function HostPanel() {
   const [searchParams] = useSearchParams();
   const queryToken = (searchParams.get("token") || "").trim();
 
+  const resolveInitialToken = () =>
+    queryToken || getStoredHostToken(slug) || getAdminToken();
+
   const [invitation, setInvitation] = useState(null);
   const [guestsData, setGuestsData] = useState({ summary: null, guests: [] });
   const [loading, setLoading] = useState(true);
   const [exportingCsv, setExportingCsv] = useState(false);
 
-  const [savedToken, setSavedToken] = useState(() => queryToken || getAdminToken());
-  const [tokenInput, setTokenInput] = useState(() => queryToken || getAdminToken());
+  const [savedToken, setSavedToken] = useState(resolveInitialToken);
+  const [tokenInput, setTokenInput] = useState(resolveInitialToken);
   const hasToken = Boolean(savedToken);
 
   // Edición de datos del evento por parte del anfitrión
@@ -195,15 +216,20 @@ export default function HostPanel() {
   const [editGiftMessage, setEditGiftMessage] = useState("");
   const [editGiftAlias, setEditGiftAlias] = useState("");
   const [editGiftCbu, setEditGiftCbu] = useState("");
-  const [editLocationsJson, setEditLocationsJson] = useState(
-    JSON.stringify({ ceremony: {}, party: {} }, null, 2)
-  );
+
+  // Ubicaciones en campos amigables
+  const [ceremonyAddress, setCeremonyAddress] = useState("");
+  const [ceremonyMapUrl, setCeremonyMapUrl] = useState("");
+  const [partyAddress, setPartyAddress] = useState("");
+  const [partyMapUrl, setPartyMapUrl] = useState("");
+
   const [savingEdit, setSavingEdit] = useState(false);
 
   function hydrateEditForm(inv) {
     if (!inv) return;
     const ev = inv.eventData || {};
     const gift = inv.giftRegistry || {};
+    const loc = inv.locations || {};
 
     setEditTitle(ev.title || "");
     setEditHostsText(Array.isArray(ev.hosts) ? ev.hosts.join(" & ") : "");
@@ -217,9 +243,11 @@ export default function HostPanel() {
     setEditGiftMessage(gift.message || "");
     setEditGiftAlias(gift.alias || "");
     setEditGiftCbu(gift.cbu || "");
-    setEditLocationsJson(
-      JSON.stringify(normalizeLocationsForEditor(inv.locations), null, 2)
-    );
+
+    setCeremonyAddress(loc.ceremony?.address || "");
+    setCeremonyMapUrl(loc.ceremony?.mapUrl || "");
+    setPartyAddress(loc.party?.address || "");
+    setPartyMapUrl(loc.party?.mapUrl || "");
   }
 
   async function loadGuests(tokenToUse = savedToken) {
@@ -261,12 +289,12 @@ export default function HostPanel() {
   }
 
   useEffect(() => {
-    const activeToken = queryToken || getAdminToken();
+    const activeToken = queryToken || getStoredHostToken(slug) || getAdminToken();
     if (queryToken) {
-      setAdminToken(queryToken);
-      setSavedToken(queryToken);
-      setTokenInput(queryToken);
+      setStoredHostToken(slug, queryToken);
     }
+    setSavedToken(activeToken);
+    setTokenInput(activeToken);
     loadHostData(activeToken);
   }, [slug, queryToken]);
 
@@ -274,7 +302,7 @@ export default function HostPanel() {
     e.preventDefault();
     const clean = tokenInput.trim();
     if (!clean) return;
-    setAdminToken(clean);
+    setStoredHostToken(slug, clean);
     setSavedToken(clean);
     loadGuests(clean);
     Swal.fire({
@@ -287,7 +315,7 @@ export default function HostPanel() {
   }
 
   function handleClearToken() {
-    clearAdminToken();
+    clearStoredHostToken(slug);
     setSavedToken("");
     setTokenInput("");
     setGuestsData({ summary: null, guests: [] });
@@ -297,25 +325,29 @@ export default function HostPanel() {
     e.preventDefault();
     if (!slug) return;
 
-    let parsedLocations = normalizeLocationsForEditor(invitation?.locations);
-    try {
-      const raw = editLocationsJson.trim();
-      if (raw) {
-        const candidate = JSON.parse(raw);
-        if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) {
-          throw new Error(
-            'El campo Ubicaciones debe ser un objeto JSON (ej. {"ceremony": {...}, "party": {...}}).'
-          );
-        }
-        parsedLocations = candidate;
-      }
-    } catch (err) {
-      Swal.fire({
-        icon: "warning",
-        title: "JSON de ubicaciones inválido",
-        text: err.message,
-      });
-      return;
+    const currentLocations = invitation?.locations || {};
+    const updatedLocations = { ...currentLocations };
+
+    if (ceremonyAddress.trim() || ceremonyMapUrl.trim()) {
+      updatedLocations.ceremony = {
+        ...currentLocations.ceremony,
+        title: currentLocations.ceremony?.title || "Ceremonia",
+        address: ceremonyAddress.trim(),
+        mapUrl: ceremonyMapUrl.trim(),
+      };
+    } else {
+      delete updatedLocations.ceremony;
+    }
+
+    if (partyAddress.trim() || partyMapUrl.trim()) {
+      updatedLocations.party = {
+        ...currentLocations.party,
+        title: currentLocations.party?.title || "Fiesta",
+        address: partyAddress.trim(),
+        mapUrl: partyMapUrl.trim(),
+      };
+    } else {
+      delete updatedLocations.party;
     }
 
     const galleryImages = editGalleryText
@@ -343,7 +375,7 @@ export default function HostPanel() {
         alias: editGiftAlias.trim(),
         cbu: editGiftCbu.trim(),
       },
-      locations: parsedLocations,
+      locations: updatedLocations,
     };
 
     setSavingEdit(true);
@@ -414,7 +446,7 @@ export default function HostPanel() {
 
   if (loading) {
     return (
-      <div className="bg-light min-vh-100 py-5">
+      <div className="app-surface py-5">
         <div className="container text-center text-muted">
           Cargando panel del evento...
         </div>
@@ -424,7 +456,7 @@ export default function HostPanel() {
 
   if (!invitation) {
     return (
-      <div className="bg-light min-vh-100 py-5">
+      <div className="app-surface py-5">
         <div className="container text-center">
           <h1 className="h4 mb-2">Invitación no encontrada</h1>
           <Link to="/" className="btn btn-dark btn-sm">
@@ -439,7 +471,7 @@ export default function HostPanel() {
   const guestsList = guestsData.guests || [];
 
   return (
-    <div className="bg-light min-vh-100 py-5">
+    <div className="app-surface py-5">
       <div className="container">
         <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
           <div>
@@ -692,6 +724,50 @@ export default function HostPanel() {
               </div>
 
               <div className="border rounded p-3 mb-3 bg-light">
+                <div className="fw-semibold mb-2">Ubicaciones del evento</div>
+                <div className="row g-2 mb-2">
+                  <div className="col-md-6">
+                    <input
+                      type="text"
+                      className="form-control form-control-sm"
+                      placeholder="Ceremonia / Iglesia (nombre y dirección)"
+                      value={ceremonyAddress}
+                      onChange={(e) => setCeremonyAddress(e.target.value)}
+                    />
+                  </div>
+                  <div className="col-md-6">
+                    <input
+                      type="text"
+                      className="form-control form-control-sm"
+                      placeholder="Link Google Maps Ceremonia (opcional)"
+                      value={ceremonyMapUrl}
+                      onChange={(e) => setCeremonyMapUrl(e.target.value)}
+                    />
+                  </div>
+                </div>
+                <div className="row g-2">
+                  <div className="col-md-6">
+                    <input
+                      type="text"
+                      className="form-control form-control-sm"
+                      placeholder="Salón / Fiesta (nombre y dirección)"
+                      value={partyAddress}
+                      onChange={(e) => setPartyAddress(e.target.value)}
+                    />
+                  </div>
+                  <div className="col-md-6">
+                    <input
+                      type="text"
+                      className="form-control form-control-sm"
+                      placeholder="Link Google Maps Fiesta (opcional)"
+                      value={partyMapUrl}
+                      onChange={(e) => setPartyMapUrl(e.target.value)}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="border rounded p-3 mb-3 bg-light">
                 <div className="form-check form-switch mb-2">
                   <input
                     className="form-check-input"
@@ -736,16 +812,6 @@ export default function HostPanel() {
                     />
                   </div>
                 </div>
-              </div>
-
-              <div className="mb-3">
-                <label className="form-label">Ubicaciones (JSON: ceremony / party)</label>
-                <textarea
-                  rows="5"
-                  className="form-control font-monospace small"
-                  value={editLocationsJson}
-                  onChange={(e) => setEditLocationsJson(e.target.value)}
-                />
               </div>
 
               <button

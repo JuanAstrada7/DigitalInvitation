@@ -23,10 +23,11 @@ export default function MusicPlayer({ musicUrl, theme, playSignal = 0 }) {
 
   if (!cleanUrl || hasError) return null;
 
+  const cardClass = theme?.cardClass || "card border-0 shadow-sm p-4";
   const mutedClass = theme?.mutedClass || "text-muted";
 
   return (
-    <div className={`${theme.cardClass} mt-4`}>
+    <div className={`${cardClass} mt-4`}>
       <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
         <div>
           <h2 className="h5 mb-0">Música del evento</h2>

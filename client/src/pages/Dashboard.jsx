@@ -12,6 +12,15 @@ import {
   clearAdminToken,
 } from "../services/api";
 
+function buildClientWhatsAppUrl(rawPhone, text = "") {
+  const digits = String(rawPhone || "").replace(/\D/g, "");
+  if (!digits) return "";
+  const formatted = digits.startsWith("54") ? digits : `549${digits}`;
+  return text
+    ? `https://wa.me/${formatted}?text=${encodeURIComponent(text)}`
+    : `https://wa.me/${formatted}`;
+}
+
 export default function Dashboard() {
   const { slug: routeSlug } = useParams();
   const [searchParams] = useSearchParams();
@@ -63,7 +72,12 @@ export default function Dashboard() {
     try {
       const queryStatus = filter === "all" ? "" : filter;
       const list = await listInvitations(queryStatus, tokenToUse);
-      setOrdersList(Array.isArray(list) ? list : []);
+      const normalized = Array.isArray(list) ? list : [];
+      setOrdersList(normalized);
+      if (selectedSlug) {
+        const refreshed = normalized.find((i) => i.slug === selectedSlug);
+        if (refreshed) setInvitation(refreshed);
+      }
     } catch {
       setOrdersList([]);
     } finally {
@@ -79,8 +93,17 @@ export default function Dashboard() {
     }
   }, [savedToken, statusFilter]);
 
-  async function selectInvitation(targetSlug, shouldScroll = false) {
-    const cleanSlug = String(targetSlug || "").trim().toLowerCase();
+  async function selectInvitation(targetOrItem, shouldScroll = false) {
+    if (targetOrItem && typeof targetOrItem === "object") {
+      setSelectedSlug(targetOrItem.slug);
+      setInvitation(targetOrItem);
+      if (shouldScroll) {
+        actionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+      return;
+    }
+
+    const cleanSlug = String(targetOrItem || "").trim().toLowerCase();
     if (!cleanSlug) return;
     setSelectedSlug(cleanSlug);
     setLoadingInv(true);
@@ -241,8 +264,17 @@ export default function Dashboard() {
     });
   }
 
+  const selectedWaUrl = invitation?.hostContact?.whatsapp
+    ? buildClientWhatsAppUrl(
+        invitation.hostContact.whatsapp,
+        `¡Hola ${invitation.hostContact?.name || ""}! Ya tenemos listo el demo de tu invitación (${
+          invitation.eventData?.title || invitation.slug
+        }): ${window.location.origin}/${invitation.slug}`
+      )
+    : "";
+
   return (
-    <div className="bg-light min-vh-100 py-5">
+    <div className="app-surface py-5">
       <div className="container">
         <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
           <div>
@@ -356,48 +388,68 @@ export default function Dashboard() {
                     </tr>
                   </thead>
                   <tbody>
-                    {ordersList.map((item) => (
-                      <tr key={item._id || item.slug}>
-                        <td>
-                          <div className="fw-semibold">
-                            {item.eventData?.title || item.slug}
-                          </div>
-                          <small className="text-muted">/{item.slug}</small>
-                        </td>
-                        <td>{item.hostContact?.name || "—"}</td>
-                        <td>{item.hostContact?.whatsapp || "—"}</td>
-                        <td>
-                          <span
-                            className={`badge ${
-                              item.status === "active"
-                                ? "text-bg-success"
-                                : "text-bg-warning text-dark"
-                            }`}
-                          >
-                            {item.status === "active" ? "Activa" : "Borrador"}
-                          </span>
-                        </td>
-                        <td className="text-end">
-                          <div className="d-inline-flex flex-wrap gap-1">
-                            <button
-                              type="button"
-                              className="btn btn-sm btn-outline-dark"
-                              onClick={() => selectInvitation(item.slug, true)}
-                            >
-                              Ver ficha
-                            </button>
-                            <Link
-                              to={`/panel/${item.slug}${
-                                item.hostToken ? `?token=${item.hostToken}` : ""
+                    {ordersList.map((item) => {
+                      const waLink = buildClientWhatsAppUrl(
+                        item.hostContact?.whatsapp
+                      );
+                      return (
+                        <tr key={item._id || item.slug}>
+                          <td>
+                            <div className="fw-semibold">
+                              {item.eventData?.title || item.slug}
+                            </div>
+                            <small className="text-muted">
+                              /{item.slug} • {item.templateId}
+                            </small>
+                          </td>
+                          <td>{item.hostContact?.name || "—"}</td>
+                          <td>
+                            {waLink ? (
+                              <a
+                                href={waLink}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-success text-decoration-none fw-semibold"
+                              >
+                                {item.hostContact.whatsapp} ↗
+                              </a>
+                            ) : (
+                              "—"
+                            )}
+                          </td>
+                          <td>
+                            <span
+                              className={`badge ${
+                                item.status === "active"
+                                  ? "text-bg-success"
+                                  : "text-bg-warning text-dark"
                               }`}
-                              className="btn btn-sm btn-outline-primary"
                             >
-                              Panel cliente
-                            </Link>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
+                              {item.status === "active" ? "Activa" : "Borrador"}
+                            </span>
+                          </td>
+                          <td className="text-end">
+                            <div className="d-inline-flex flex-wrap gap-1">
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-outline-dark"
+                                onClick={() => selectInvitation(item, true)}
+                              >
+                                Ver ficha
+                              </button>
+                              <Link
+                                to={`/panel/${item.slug}${
+                                  item.hostToken ? `?token=${item.hostToken}` : ""
+                                }`}
+                                className="btn btn-sm btn-outline-primary"
+                              >
+                                Panel cliente
+                              </Link>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -420,10 +472,22 @@ export default function Dashboard() {
                   {invitation.status === "active" ? "Activa" : "Borrador"}
                 </span>
                 <strong>{invitation.eventData?.title || invitation.slug}</strong>{" "}
-                <span className="text-muted small">(/{invitation.slug})</span>
+                <span className="text-muted small">
+                  (/{invitation.slug} • {invitation.templateId})
+                </span>
               </div>
 
               <div className="d-flex flex-wrap gap-2">
+                {selectedWaUrl && (
+                  <a
+                    href={selectedWaUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn btn-success btn-sm"
+                  >
+                    Enviar demo por WhatsApp
+                  </a>
+                )}
                 {invitation.status !== "active" && hasAdminToken && (
                   <button
                     type="button"
@@ -446,6 +510,27 @@ export default function Dashboard() {
                 </Link>
               </div>
             </div>
+
+            {(invitation.productionNotes?.musicReference ||
+              invitation.productionNotes?.photosReference) && (
+              <div className="mt-3 pt-3 border-top small">
+                <div className="fw-semibold text-muted mb-1">
+                  Notas de armado del cliente:
+                </div>
+                {invitation.productionNotes?.musicReference && (
+                  <div>
+                    <strong>Música:</strong>{" "}
+                    {invitation.productionNotes.musicReference}
+                  </div>
+                )}
+                {invitation.productionNotes?.photosReference && (
+                  <div>
+                    <strong>Fotos / Drive:</strong>{" "}
+                    {invitation.productionNotes.photosReference}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
 

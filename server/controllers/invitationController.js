@@ -1,9 +1,9 @@
 import Invitation from '../models/Invitation.js';
 
-// Obtener una invitación por su slug (oculta hostToken al público)
+// Obtener una invitación por su slug (oculta hostToken y notas internas al público)
 export const getInvitationBySlug = async (req, res) => {
   const slug = req.params.slug.toLowerCase().trim();
-  const invitation = await Invitation.findOne({ slug }).select('-hostToken');
+  const invitation = await Invitation.findOne({ slug }).select('-hostToken -productionNotes');
 
   if (!invitation) {
     return res.status(404).json({ message: 'Invitación no encontrada' });
@@ -22,7 +22,15 @@ export const getInvitationBySlug = async (req, res) => {
 // Crear borrador público (el cliente arma su invitación antes de pagar)
 export const createInvitation = async (req, res) => {
   try {
-    const { slug, templateId, hostContact, eventData, locations, giftRegistry } = req.body;
+    const {
+      slug,
+      templateId,
+      hostContact,
+      eventData,
+      productionNotes,
+      locations,
+      giftRegistry,
+    } = req.body;
 
     if (!slug || !eventData?.title || !eventData?.eventDate) {
       return res.status(400).json({
@@ -43,6 +51,7 @@ export const createInvitation = async (req, res) => {
       isPaid: false,
       hostContact,
       eventData,
+      productionNotes,
       locations,
       giftRegistry,
     });
@@ -94,7 +103,14 @@ export const updateInvitation = async (req, res) => {
       return res.status(404).json({ message: 'Invitación no encontrada' });
     }
 
-    const { templateId, hostContact, eventData, locations, giftRegistry } = req.body;
+    const {
+      templateId,
+      hostContact,
+      eventData,
+      productionNotes,
+      locations,
+      giftRegistry,
+    } = req.body;
 
     if (templateId !== undefined) invitation.templateId = templateId;
     if (hostContact !== undefined) invitation.hostContact = hostContact;
@@ -111,6 +127,14 @@ export const updateInvitation = async (req, res) => {
           ? invitation.eventData.toObject()
           : invitation.eventData || {};
       invitation.eventData = { ...currentEventData, ...eventData };
+    }
+
+    if (productionNotes && typeof productionNotes === 'object') {
+      const currentNotes =
+        typeof invitation.productionNotes?.toObject === 'function'
+          ? invitation.productionNotes.toObject()
+          : invitation.productionNotes || {};
+      invitation.productionNotes = { ...currentNotes, ...productionNotes };
     }
 
     if (locations !== undefined) {

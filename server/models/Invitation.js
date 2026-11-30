@@ -67,6 +67,10 @@ const invitationSchema = new mongoose.Schema(
       alias: { type: String, default: '', trim: true },
       holderName: { type: String, default: '', trim: true },
     },
+    productionNotes: {
+      musicReference: { type: String, default: '', trim: true },
+      photosReference: { type: String, default: '', trim: true },
+    },
   },
   {
     timestamps: true,
