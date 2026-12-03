@@ -6,6 +6,118 @@ import {
   buildWhatsAppOrderUrl,
 } from "../data/catalogModels";
 
+function ModelCoverPreview({ model }) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const showImage = Boolean(model.coverImage) && !imgFailed;
+  const isDarkPreview = model.bgPreview?.toLowerCase() === "#18141c";
+  const isSerif = ["Vintage", "Classic"].includes(model.templateId);
+
+  return (
+    <div
+      className="position-relative overflow-hidden border-bottom"
+      style={{
+        backgroundColor: model.bgPreview,
+        minHeight: "225px",
+        color: showImage ? "#ffffff" : model.accentColor,
+        fontFamily: isSerif ? "Georgia, 'Times New Roman', serif" : "inherit",
+      }}
+    >
+      {showImage && (
+        <>
+          <img
+            src={model.coverImage}
+            alt={`Vista previa ${model.name}`}
+            loading="lazy"
+            onError={() => setImgFailed(true)}
+            className="position-absolute top-0 start-0 w-100 h-100"
+            style={{ objectFit: "cover" }}
+          />
+          <div
+            className="position-absolute top-0 start-0 w-100 h-100"
+            style={{
+              background:
+                "linear-gradient(180deg, rgba(15, 23, 42, 0.28) 0%, rgba(15, 23, 42, 0.78) 100%)",
+            }}
+          />
+        </>
+      )}
+
+      <div
+        className="position-relative d-flex flex-column justify-content-between h-100 p-3 text-center"
+        style={{ minHeight: "225px" }}
+      >
+        <div className="d-flex justify-content-between align-items-center gap-2">
+          <span
+            className="badge rounded-pill px-2 py-1"
+            style={{
+              backgroundColor:
+                showImage || isDarkPreview
+                  ? "rgba(0, 0, 0, 0.45)"
+                  : "rgba(255, 255, 255, 0.9)",
+              color: showImage || isDarkPreview ? "#ffffff" : "#1f2937",
+              border: "1px solid rgba(255, 255, 255, 0.25)",
+              fontSize: "0.7rem",
+            }}
+          >
+            {model.categoryLabel}
+          </span>
+          <span
+            className="badge rounded-pill px-2 py-1"
+            style={{
+              backgroundColor:
+                showImage || isDarkPreview
+                  ? "rgba(255, 255, 255, 0.16)"
+                  : "rgba(0, 0, 0, 0.06)",
+              color: showImage || isDarkPreview ? "#f8fafc" : model.accentColor,
+              fontSize: "0.68rem",
+            }}
+          >
+            {model.templateId}
+          </span>
+        </div>
+
+        <div
+          className="my-2 p-3 rounded"
+          style={{
+            border: `1px solid ${
+              showImage || isDarkPreview
+                ? "rgba(255, 255, 255, 0.28)"
+                : "rgba(0, 0, 0, 0.12)"
+            }`,
+            backgroundColor: showImage
+              ? "rgba(15, 23, 42, 0.22)"
+              : "rgba(255, 255, 255, 0.35)",
+            backdropFilter: showImage ? "blur(2px)" : "none",
+          }}
+        >
+          {model.sampleCouple && (
+            <div
+              className="small text-uppercase mb-1"
+              style={{ letterSpacing: "0.08em", fontSize: "0.68rem", opacity: 0.9 }}
+            >
+              {model.sampleCouple}
+            </div>
+          )}
+          <h3 className="h5 fw-bold mb-1">{model.name}</h3>
+          <div className="small" style={{ opacity: 0.85, fontSize: "0.75rem" }}>
+            Invitación interactiva
+          </div>
+        </div>
+
+        <div
+          className="small"
+          style={{
+            fontSize: "0.72rem",
+            opacity: 0.9,
+          }}
+        >
+          Vista previa del diseño
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function Catalog() {
   const [selectedCategory, setSelectedCategory] = useState("all");
 
@@ -127,101 +239,58 @@ export default function Catalog() {
         </div>
 
         <div className="row g-4">
-          {filteredModels.map((model) => {
-            const isDarkPreview = model.bgPreview?.toLowerCase() === "#18141c";
-            const isVintage = model.templateId === "Vintage";
+          {filteredModels.map((model) => (
+            <div key={model.id} className="col-md-6 col-lg-4">
+              <div className="card h-100 border shadow-sm overflow-hidden">
+                <ModelCoverPreview model={model} />
 
-            return (
-              <div key={model.id} className="col-md-6 col-lg-3">
-                <div className="card h-100 border shadow-sm">
-                  <div
-                    className="p-3 text-center border-bottom d-flex flex-column justify-content-center align-items-center"
-                    style={{
-                      backgroundColor: model.bgPreview,
-                      minHeight: "190px",
-                      color: model.accentColor,
-                      fontFamily: isVintage
-                        ? "Georgia, 'Times New Roman', serif"
-                        : "inherit",
-                    }}
-                  >
-                    <div
-                      className="w-100 h-100 p-3 rounded d-flex flex-column justify-content-center align-items-center"
-                      style={{
-                        border: `1px solid ${
-                          isDarkPreview
-                            ? "rgba(255, 255, 255, 0.18)"
-                            : "rgba(0, 0, 0, 0.12)"
-                        }`,
-                      }}
+                <div className="card-body d-flex flex-column">
+                  {model.highlight && (
+                    <div className="small fw-semibold text-dark mb-1">
+                      {model.highlight}
+                    </div>
+                  )}
+                  <p className="small text-muted mb-3">{model.tagline}</p>
+
+                  <ul className="list-unstyled small mb-4">
+                    {model.features.map((feat) => (
+                      <li key={feat} className="mb-1">
+                        ✓ {feat}
+                      </li>
+                    ))}
+                  </ul>
+
+                  <div className="mt-auto d-grid gap-2">
+                    <Link
+                      to={`/${model.demoSlug}`}
+                      className="btn btn-dark btn-sm"
                     >
-                      <span
-                        className="badge rounded-pill mb-2 px-3 py-1"
-                        style={{
-                          backgroundColor: isDarkPreview
-                            ? "rgba(255, 255, 255, 0.12)"
-                            : "rgba(255, 255, 255, 0.85)",
-                          color: isDarkPreview ? "#f8f4fb" : "#1f2937",
-                          fontSize: "0.7rem",
-                        }}
-                      >
-                        {model.categoryLabel}
-                      </span>
-                      <h3 className="h5 fw-bold mb-1">{model.name}</h3>
-                      <span className="small opacity-75">
-                        Estilo {model.templateId}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="card-body d-flex flex-column">
-                    {model.highlight && (
-                      <div className="small fw-semibold text-dark mb-1">
-                        {model.highlight}
-                      </div>
-                    )}
-                    <p className="small text-muted mb-3">{model.tagline}</p>
-
-                    <ul className="list-unstyled small mb-4">
-                      {model.features.map((feat) => (
-                        <li key={feat} className="mb-1">
-                          ✓ {feat}
-                        </li>
-                      ))}
-                    </ul>
-
-                    <div className="mt-auto d-grid gap-2">
-                      <Link
-                        to={`/${model.demoSlug}`}
-                        className="btn btn-dark btn-sm"
-                      >
-                        Ver demo en vivo
-                      </Link>
-                      <Link
-                        to={`/solicitar?modelo=${encodeURIComponent(
-                          model.templateId
-                        )}&evento=${encodeURIComponent(model.eventType)}`}
-                        className="btn btn-outline-dark btn-sm"
-                      >
-                        Solicitar este modelo
-                      </Link>
-                      <a
-                        href={buildWhatsAppOrderUrl({
-                          modelName: model.name,
-                          categoryLabel: model.categoryLabel,
-                        })}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="btn btn-link btn-sm text-success text-decoration-none fw-semibold"
-                      >
-                        Consultar por WhatsApp →
-                      </a>
-                    </div>
+                      Ver demo en vivo
+                    </Link>
+                    <Link
+                      to={`/solicitar?modelo=${encodeURIComponent(
+                        model.templateId
+                      )}&evento=${encodeURIComponent(model.eventType)}`}
+                      className="btn btn-outline-dark btn-sm"
+                    >
+                      Solicitar este modelo
+                    </Link>
+                    <a
+                      href={buildWhatsAppOrderUrl({
+                        modelName: model.name,
+                        categoryLabel: model.categoryLabel,
+                      })}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn btn-link btn-sm text-success text-decoration-none fw-semibold"
+                    >
+                      Consultar por WhatsApp →
+                    </a>
                   </div>
                 </div>
               </div>
-            );
-          })}
+            </div>
+          ))}
         </div>
 
         <section className="mt-5 p-4 p-md-5 bg-white border rounded text-center">

@@ -7,6 +7,7 @@ import MusicPlayer from "../components/MusicPlayer";
 import RsvpForm from "../components/RsvpForm";
 import LocationMap from "../components/LocationMap";
 import { getTemplateConfig } from "../data/templateThemes";
+import { CATALOG_MODELS } from "../data/catalogModels";
 import { getInvitationBySlug } from "../services/api";
 
 function GiftRegistrySection({ giftRegistry, theme }) {
@@ -59,6 +60,50 @@ function GiftRegistrySection({ giftRegistry, theme }) {
             Copiar CBU: <strong>{giftRegistry.cbu}</strong>
           </button>
         )}
+      </div>
+    </div>
+  );
+}
+
+function HeroCoverBanner({ coverUrl, title, hostsText, formattedDate }) {
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [coverUrl]);
+
+  if (!coverUrl || imgError) return null;
+
+  return (
+    <div
+      className="position-relative overflow-hidden rounded-3 mb-4"
+      style={{ minHeight: "320px", maxHeight: "460px" }}
+    >
+      <img
+        src={coverUrl}
+        alt={title || "Portada del evento"}
+        onError={() => setImgError(true)}
+        className="w-100 h-100 position-absolute top-0 start-0"
+        style={{ objectFit: "cover" }}
+      />
+      <div
+        className="position-relative d-flex flex-column justify-content-end text-white p-4 p-md-5"
+        style={{
+          minHeight: "320px",
+          background:
+            "linear-gradient(180deg, rgba(15, 23, 42, 0.15) 0%, rgba(15, 23, 42, 0.82) 100%)",
+        }}
+      >
+        {formattedDate && (
+          <div
+            className="small text-uppercase mb-1"
+            style={{ letterSpacing: "0.1em", opacity: 0.9 }}
+          >
+            {formattedDate}
+          </div>
+        )}
+        <h2 className="display-6 fw-bold mb-1">{title}</h2>
+        {hostsText && <p className="lead mb-0 opacity-90">{hostsText}</p>}
       </div>
     </div>
   );
@@ -138,6 +183,33 @@ export default function InvitationView() {
     templateName
   )}&evento=${encodeURIComponent(eventTypeParam)}`;
 
+  const demoCatalogMatch = isDemo
+    ? CATALOG_MODELS.find((m) => m.demoSlug === invitation.slug)
+    : null;
+
+  const firstGalleryUrl = Array.isArray(eventData.galleryImages)
+    ? typeof eventData.galleryImages[0] === "string"
+      ? eventData.galleryImages[0]
+      : eventData.galleryImages[0]?.url || ""
+    : "";
+
+  const resolvedCoverUrl =
+    (eventData.coverImage || "").trim() ||
+    firstGalleryUrl.trim() ||
+    (demoCatalogMatch?.coverImage || "").trim();
+
+  const hostsText = Array.isArray(eventData.hosts)
+    ? eventData.hosts.join(" & ")
+    : "";
+
+  const formattedDate = eventData.eventDate
+    ? new Date(eventData.eventDate).toLocaleDateString("es-AR", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      })
+    : "";
+
   const handleEnterDemo = () => {
     setEnteredDemo(true);
     if (eventData.musicUrl) {
@@ -155,7 +227,7 @@ export default function InvitationView() {
   };
 
   return (
-    <div style={theme.pageStyle}>
+    <div className={`inv-view ${theme.themeClass || ""}`} style={theme.pageStyle}>
       {isDemo && (
         <div
           className="bg-dark text-white py-2 px-3 border-bottom border-secondary sticky-top"
@@ -186,9 +258,7 @@ export default function InvitationView() {
               Vista previa • {templateName}
             </span>
             <h1 className="mt-3 mb-2">{eventData.title}</h1>
-            <p className="lead mb-3">
-              {Array.isArray(eventData.hosts) ? eventData.hosts.join(" & ") : ""}
-            </p>
+            <p className="lead mb-3">{hostsText}</p>
             {eventData.musicUrl && (
               <p className={`small mb-4 ${mutedClass}`}>
                 Esta invitación incluye música de fondo para acompañar la
@@ -219,7 +289,7 @@ export default function InvitationView() {
             )}
 
             <div className={theme.cardClass}>
-              <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
+              <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                 <span className={`${mutedClass} small`}>
                   Slug: {invitation.slug}
                 </span>
@@ -239,12 +309,15 @@ export default function InvitationView() {
                 </div>
               </div>
 
-              <h1 className="mt-3">{eventData.title}</h1>
-              <p className="lead">
-                {Array.isArray(eventData.hosts)
-                  ? eventData.hosts.join(" & ")
-                  : ""}
-              </p>
+              <HeroCoverBanner
+                coverUrl={resolvedCoverUrl}
+                title={eventData.title}
+                hostsText={hostsText}
+                formattedDate={formattedDate}
+              />
+
+              <h1 className="mt-2">{eventData.title}</h1>
+              {hostsText && <p className="lead">{hostsText}</p>}
               {eventData.welcomeMessage && (
                 <p className={mutedClass}>{eventData.welcomeMessage}</p>
               )}

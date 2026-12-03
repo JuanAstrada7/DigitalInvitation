@@ -2,6 +2,7 @@ export const TEMPLATES = {
   minimalist: {
     id: "Minimalist",
     label: "Minimalist",
+    themeClass: "inv-theme-minimalist",
     mutedClass: "text-muted",
     pageStyle: {
       backgroundColor: "#faf9f6",
@@ -15,6 +16,7 @@ export const TEMPLATES = {
   classic: {
     id: "Classic",
     label: "Classic",
+    themeClass: "inv-theme-classic",
     mutedClass: "text-muted",
     pageStyle: {
       backgroundColor: "#f4efe6",
@@ -28,6 +30,7 @@ export const TEMPLATES = {
   festive: {
     id: "Festive",
     label: "Festive",
+    themeClass: "inv-theme-festive",
     mutedClass: "text-muted",
     pageStyle: {
       backgroundColor: "#fff5f7",
@@ -41,6 +44,7 @@ export const TEMPLATES = {
   vintage: {
     id: "Vintage",
     label: "Vintage",
+    themeClass: "inv-theme-vintage",
     mutedClass: "text-muted",
     pageStyle: {
       backgroundColor: "#efe7d6",
@@ -57,6 +61,7 @@ export const TEMPLATES = {
   botanical: {
     id: "Botanical",
     label: "Botanical",
+    themeClass: "inv-theme-botanical",
     mutedClass: "text-muted",
     pageStyle: {
       backgroundColor: "#eff5f0",
@@ -72,6 +77,7 @@ export const TEMPLATES = {
   glam: {
     id: "Glam",
     label: "Glam",
+    themeClass: "inv-theme-glam",
     mutedClass: "text-white-50",
     pageStyle: {
       backgroundColor: "#18141c",
@@ -86,6 +92,7 @@ export const TEMPLATES = {
   celestial: {
     id: "Celestial",
     label: "Celestial",
+    themeClass: "inv-theme-celestial",
     mutedClass: "text-muted",
     pageStyle: {
       backgroundColor: "#f2f7fc",
@@ -101,6 +108,7 @@ export const TEMPLATES = {
   party: {
     id: "Party",
     label: "Party",
+    themeClass: "inv-theme-party",
     mutedClass: "text-muted",
     pageStyle: {
       backgroundColor: "#fff8eb",

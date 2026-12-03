@@ -34,10 +34,10 @@ const DEMO_INVITATIONS = [
       rsvpDeadline: "2027-03-20T23:59:59.000Z",
       dressCode: "Elegante",
       musicUrl: DEFAULT_AUDIO,
-      coverImage: "",
+      coverImage: "/assets/demos/bodas/vintage-cover.webp",
       galleryImages: [
-        "https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=900&q=80",
-        "https://images.unsplash.com/photo-1511285560929-80b456fea0bc?auto=format&fit=crop&w=900&q=80",
+        "/assets/demos/bodas/vintage-1.webp",
+        "/assets/demos/bodas/vintage-2.webp",
       ],
       welcomeMessage:
         "¡Queremos compartir con ustedes este día tan especial y celebrar rodeados de quienes más queremos!",
@@ -85,10 +85,10 @@ const DEMO_INVITATIONS = [
       rsvpDeadline: "2027-04-15T23:59:59.000Z",
       dressCode: "Formal / Elegante",
       musicUrl: SECOND_AUDIO,
-      coverImage: "",
+      coverImage: "/assets/demos/bodas/minimalist-cover.webp",
       galleryImages: [
-        "https://images.unsplash.com/photo-1522673607200-164d1b6ce486?auto=format&fit=crop&w=900&q=80",
-        "https://images.unsplash.com/photo-1465495976277-4387d4b0b4c6?auto=format&fit=crop&w=900&q=80",
+        "/assets/demos/bodas/minimalist-1.webp",
+        "/assets/demos/bodas/minimalist-2.webp",
       ],
       welcomeMessage:
         "Nos casamos y queremos celebrarlo a tu lado en una noche inolvidable.",
@@ -135,10 +135,10 @@ const DEMO_INVITATIONS = [
       rsvpDeadline: "2027-02-25T23:59:59.000Z",
       dressCode: "Campestre chic",
       musicUrl: DEFAULT_AUDIO,
-      coverImage: "",
+      coverImage: "/assets/demos/bodas/botanical-cover.webp",
       galleryImages: [
-        "https://images.unsplash.com/photo-1583939003579-730e3918a45a?auto=format&fit=crop&w=900&q=80",
-        "https://images.unsplash.com/photo-1519225421980-715cb0215aed?auto=format&fit=crop&w=900&q=80",
+        "/assets/demos/bodas/botanical-1.webp",
+        "/assets/demos/bodas/botanical-2.webp",
       ],
       welcomeMessage:
         "Una tarde al aire libre rodeados de naturaleza, música y afecto.",
@@ -187,10 +187,10 @@ const DEMO_INVITATIONS = [
       rsvpDeadline: "2027-05-15T23:59:59.000Z",
       dressCode: "Elegante sport",
       musicUrl: SECOND_AUDIO,
-      coverImage: "",
+      coverImage: "/assets/demos/quince/festive-cover.webp",
       galleryImages: [
-        "https://images.unsplash.com/photo-1530103862676-de8c9debad1d?auto=format&fit=crop&w=900&q=80",
-        "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?auto=format&fit=crop&w=900&q=80",
+        "/assets/demos/quince/festive-1.webp",
+        "/assets/demos/quince/festive-2.webp",
       ],
       welcomeMessage:
         "¡Llegaron mis 15 y quiero festejarlo bailando con todos ustedes!",
@@ -231,10 +231,10 @@ const DEMO_INVITATIONS = [
       rsvpDeadline: "2027-06-05T23:59:59.000Z",
       dressCode: "Gala / Noche",
       musicUrl: DEFAULT_AUDIO,
-      coverImage: "",
+      coverImage: "/assets/demos/quince/glam-cover.webp",
       galleryImages: [
-        "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=900&q=80",
-        "https://images.unsplash.com/photo-1504196606672-aef5c9cefc92?auto=format&fit=crop&w=900&q=80",
+        "/assets/demos/quince/glam-1.webp",
+        "/assets/demos/quince/glam-2.webp",
       ],
       welcomeMessage:
         "Una noche mágica y llena de luces para celebrar mis 15 años.",
@@ -277,10 +277,10 @@ const DEMO_INVITATIONS = [
       rsvpDeadline: "2027-08-25T23:59:59.000Z",
       dressCode: "Clásico",
       musicUrl: DEFAULT_AUDIO,
-      coverImage: "",
+      coverImage: "/assets/demos/comunion/classic-cover.webp",
       galleryImages: [
-        "https://images.unsplash.com/photo-1464366400600-7168b8af9bc3?auto=format&fit=crop&w=900&q=80",
-        "https://images.unsplash.com/photo-1523438885200-e635ba2c371e?auto=format&fit=crop&w=900&q=80",
+        "/assets/demos/comunion/classic-1.webp",
+        "/assets/demos/comunion/classic-2.webp",
       ],
       welcomeMessage:
         "Acompañanos en este paso tan importante y compartamos luego un almuerzo en familia.",
@@ -327,10 +327,10 @@ const DEMO_INVITATIONS = [
       rsvpDeadline: "2027-09-15T23:59:59.000Z",
       dressCode: "Casual elegante",
       musicUrl: SECOND_AUDIO,
-      coverImage: "",
+      coverImage: "/assets/demos/comunion/celestial-cover.webp",
       galleryImages: [
-        "https://images.unsplash.com/photo-1513151233558-d860c5398176?auto=format&fit=crop&w=900&q=80",
-        "https://images.unsplash.com/photo-1507676184212-d03ab07a01bf?auto=format&fit=crop&w=900&q=80",
+        "/assets/demos/comunion/celestial-1.webp",
+        "/assets/demos/comunion/celestial-2.webp",
       ],
       welcomeMessage:
         "Compartimos la alegría de este encuentro familiar lleno de cariño.",
@@ -379,10 +379,10 @@ const DEMO_INVITATIONS = [
       rsvpDeadline: "2027-01-30T23:59:59.000Z",
       dressCode: "Libre / Fiesta",
       musicUrl: SECOND_AUDIO,
-      coverImage: "",
+      coverImage: "/assets/demos/cumple/party-cover.webp",
       galleryImages: [
-        "https://images.unsplash.com/photo-1527529482837-4698179dc6ce?auto=format&fit=crop&w=900&q=80",
-        "https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?auto=format&fit=crop&w=900&q=80",
+        "/assets/demos/cumple/party-1.webp",
+        "/assets/demos/cumple/party-2.webp",
       ],
       welcomeMessage:
         "¡Vení a brindar, comer algo rico y bailar conmigo hasta tarde!",
@@ -423,10 +423,10 @@ const DEMO_INVITATIONS = [
       rsvpDeadline: "2027-07-25T23:59:59.000Z",
       dressCode: "Smart casual",
       musicUrl: DEFAULT_AUDIO,
-      coverImage: "",
+      coverImage: "/assets/demos/cumple/minimalist-cover.webp",
       galleryImages: [
-        "https://images.unsplash.com/photo-1511795409834-ef04bbd61622?auto=format&fit=crop&w=900&q=80",
-        "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=900&q=80",
+        "/assets/demos/cumple/minimalist-1.webp",
+        "/assets/demos/cumple/minimalist-2.webp",
       ],
       welcomeMessage:
         "Una noche íntima para celebrar los 30 entre amigos y familia.",

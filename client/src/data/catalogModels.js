@@ -20,6 +20,8 @@ export const CATALOG_MODELS = [
     tagline: "Tipografía clásica, tonos cálidos y estilo editorial romántico.",
     highlight: "Clásico atemporal con cuenta regresiva y RSVP",
     demoSlug: "demo-vintage-boda",
+    coverImage: "/assets/demos/bodas/vintage-cover.webp",
+    sampleCouple: "Camila & Tomás",
     accentColor: "#8c6d46",
     bgPreview: "#efe7d6",
     features: [
@@ -39,6 +41,8 @@ export const CATALOG_MODELS = [
     tagline: "Diseño limpio, moderno y elegante con foco en las fotos.",
     highlight: "Ideal para destacar galería y datos clave",
     demoSlug: "demo-minimalist-boda",
+    coverImage: "/assets/demos/bodas/minimalist-cover.webp",
+    sampleCouple: "Sofía & Mateo",
     accentColor: "#1f2933",
     bgPreview: "#faf9f6",
     features: [
@@ -58,6 +62,8 @@ export const CATALOG_MODELS = [
     tagline: "Tonos verdes suaves y aire natural para bodas al aire libre.",
     highlight: "Pensado para celebraciones de día o jardín",
     demoSlug: "demo-botanical-boda",
+    coverImage: "/assets/demos/bodas/botanical-cover.webp",
+    sampleCouple: "Lucía & Nicolás",
     accentColor: "#1f5132",
     bgPreview: "#eff5f0",
     features: [
@@ -79,6 +85,8 @@ export const CATALOG_MODELS = [
     tagline: "Vibrante y moderno, ideal para noches de 15 y fiestas.",
     highlight: "Dinámico, juvenil y con sugerencia musical",
     demoSlug: "demo-festive-quince",
+    coverImage: "/assets/demos/quince/festive-cover.webp",
+    sampleCouple: "Mis 15 • Martina",
     accentColor: "#be185d",
     bgPreview: "#fff5f7",
     features: [
@@ -98,6 +106,8 @@ export const CATALOG_MODELS = [
     tagline: "Estilo nocturno elegante con acentos dorados para una gran fiesta.",
     highlight: "Estética de noche con contraste dorado",
     demoSlug: "demo-glam-quince",
+    coverImage: "/assets/demos/quince/glam-cover.webp",
+    sampleCouple: "Mis 15 • Valentina",
     accentColor: "#d97706",
     bgPreview: "#18141c",
     features: [
@@ -119,6 +129,8 @@ export const CATALOG_MODELS = [
     tagline: "Suave, cálido y delicado para celebraciones familiares.",
     highlight: "Ideal para iglesia + festejo familiar",
     demoSlug: "demo-classic-comunion",
+    coverImage: "/assets/demos/comunion/classic-cover.webp",
+    sampleCouple: "Mi Primera Comunión",
     accentColor: "#5c4d3c",
     bgPreview: "#f4efe6",
     features: [
@@ -137,6 +149,8 @@ export const CATALOG_MODELS = [
     tagline: "Sereno y luminoso en tonos celestes para bautismos y comuniones.",
     highlight: "Tonos suaves con mapa y confirmación",
     demoSlug: "demo-celestial-comunion",
+    coverImage: "/assets/demos/comunion/celestial-cover.webp",
+    sampleCouple: "Bautismo de Benjamín",
     accentColor: "#1d4ed8",
     bgPreview: "#f2f7fc",
     features: [
@@ -157,6 +171,8 @@ export const CATALOG_MODELS = [
     tagline: "Fresco, ágil y festivo para cumpleaños de todas las edades.",
     highlight: "Listo para compartir rápido por WhatsApp",
     demoSlug: "demo-party-cumple",
+    coverImage: "/assets/demos/cumple/party-cover.webp",
+    sampleCouple: "¡Festejamos mis 30!",
     accentColor: "#291d0e",
     bgPreview: "#fff8eb",
     features: [
@@ -175,6 +191,8 @@ export const CATALOG_MODELS = [
     tagline: "Simple y directo, ideal para encuentros o cenas especiales.",
     highlight: "Directo al grano para reuniones íntimas",
     demoSlug: "demo-minimalist-cumple",
+    coverImage: "/assets/demos/cumple/minimalist-cover.webp",
+    sampleCouple: "Cena & Brindis",
     accentColor: "#1f2933",
     bgPreview: "#faf9f6",
     features: [
