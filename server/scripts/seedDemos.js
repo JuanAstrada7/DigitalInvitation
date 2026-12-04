@@ -38,6 +38,7 @@ const DEMO_INVITATIONS = [
       galleryImages: [
         "/assets/demos/bodas/vintage-1.webp",
         "/assets/demos/bodas/vintage-2.webp",
+        "/assets/demos/bodas/vintage-3.webp",
       ],
       welcomeMessage:
         "¡Queremos compartir con ustedes este día tan especial y celebrar rodeados de quienes más queremos!",
@@ -89,6 +90,7 @@ const DEMO_INVITATIONS = [
       galleryImages: [
         "/assets/demos/bodas/minimalist-1.webp",
         "/assets/demos/bodas/minimalist-2.webp",
+        "/assets/demos/bodas/minimalist-3.webp",
       ],
       welcomeMessage:
         "Nos casamos y queremos celebrarlo a tu lado en una noche inolvidable.",
@@ -139,6 +141,7 @@ const DEMO_INVITATIONS = [
       galleryImages: [
         "/assets/demos/bodas/botanical-1.webp",
         "/assets/demos/bodas/botanical-2.webp",
+        "/assets/demos/bodas/botanical-3.webp",
       ],
       welcomeMessage:
         "Una tarde al aire libre rodeados de naturaleza, música y afecto.",
@@ -191,6 +194,7 @@ const DEMO_INVITATIONS = [
       galleryImages: [
         "/assets/demos/quince/festive-1.webp",
         "/assets/demos/quince/festive-2.webp",
+        "/assets/demos/quince/festive-3.webp",
       ],
       welcomeMessage:
         "¡Llegaron mis 15 y quiero festejarlo bailando con todos ustedes!",
@@ -235,6 +239,7 @@ const DEMO_INVITATIONS = [
       galleryImages: [
         "/assets/demos/quince/glam-1.webp",
         "/assets/demos/quince/glam-2.webp",
+        "/assets/demos/quince/glam-3.webp",
       ],
       welcomeMessage:
         "Una noche mágica y llena de luces para celebrar mis 15 años.",
@@ -281,6 +286,7 @@ const DEMO_INVITATIONS = [
       galleryImages: [
         "/assets/demos/comunion/classic-1.webp",
         "/assets/demos/comunion/classic-2.webp",
+        "/assets/demos/comunion/classic-3.webp",
       ],
       welcomeMessage:
         "Acompañanos en este paso tan importante y compartamos luego un almuerzo en familia.",
@@ -331,6 +337,7 @@ const DEMO_INVITATIONS = [
       galleryImages: [
         "/assets/demos/comunion/celestial-1.webp",
         "/assets/demos/comunion/celestial-2.webp",
+        "/assets/demos/comunion/celestial-3.webp",
       ],
       welcomeMessage:
         "Compartimos la alegría de este encuentro familiar lleno de cariño.",
@@ -383,6 +390,7 @@ const DEMO_INVITATIONS = [
       galleryImages: [
         "/assets/demos/cumple/party-1.webp",
         "/assets/demos/cumple/party-2.webp",
+        "/assets/demos/cumple/party-3.webp",
       ],
       welcomeMessage:
         "¡Vení a brindar, comer algo rico y bailar conmigo hasta tarde!",
@@ -427,6 +435,7 @@ const DEMO_INVITATIONS = [
       galleryImages: [
         "/assets/demos/cumple/minimalist-1.webp",
         "/assets/demos/cumple/minimalist-2.webp",
+        "/assets/demos/cumple/minimalist-3.webp",
       ],
       welcomeMessage:
         "Una noche íntima para celebrar los 30 entre amigos y familia.",
