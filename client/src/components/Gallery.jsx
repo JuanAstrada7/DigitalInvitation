@@ -33,8 +33,8 @@ export default function Gallery({ images, theme }) {
               <img
                 src={photo.url}
                 alt={photo.caption || "Foto del evento"}
-                className="img-fluid w-100"
-                style={{ maxHeight: "240px", objectFit: "cover" }}
+                className="gallery-image img-fluid w-100"
+                style={{ height: "240px", objectFit: "contain" }}
                 loading="lazy"
               />
               {photo.caption && (
