@@ -65,7 +65,13 @@ function GiftRegistrySection({ giftRegistry, theme }) {
   );
 }
 
-function HeroCoverBanner({ coverUrl, title, hostsText, formattedDate }) {
+function HeroCoverBanner({
+  coverUrl,
+  title,
+  hostsText,
+  formattedDate,
+  showDetails = true,
+}) {
   const [imgError, setImgError] = useState(false);
 
   useEffect(() => {
@@ -77,7 +83,7 @@ function HeroCoverBanner({ coverUrl, title, hostsText, formattedDate }) {
   return (
     <div
       className="position-relative overflow-hidden rounded-3 mb-4"
-      style={{ minHeight: "320px", maxHeight: "460px" }}
+      style={{ minHeight: showDetails ? "320px" : "240px", maxHeight: "460px" }}
     >
       <img
         src={coverUrl}
@@ -86,25 +92,27 @@ function HeroCoverBanner({ coverUrl, title, hostsText, formattedDate }) {
         className="w-100 h-100 position-absolute top-0 start-0"
         style={{ objectFit: "cover" }}
       />
-      <div
-        className="position-relative d-flex flex-column justify-content-end text-white p-4 p-md-5"
-        style={{
-          minHeight: "320px",
-          background:
-            "linear-gradient(180deg, rgba(15, 23, 42, 0.15) 0%, rgba(15, 23, 42, 0.82) 100%)",
-        }}
-      >
-        {formattedDate && (
-          <div
-            className="small text-uppercase mb-1"
-            style={{ letterSpacing: "0.1em", opacity: 0.9 }}
-          >
-            {formattedDate}
-          </div>
-        )}
-        <h2 className="display-6 fw-bold mb-1">{title}</h2>
-        {hostsText && <p className="lead mb-0 opacity-90">{hostsText}</p>}
-      </div>
+      {showDetails && (
+        <div
+          className="position-relative d-flex flex-column justify-content-end text-white p-4 p-md-5"
+          style={{
+            minHeight: "320px",
+            background:
+              "linear-gradient(180deg, rgba(15, 23, 42, 0.15) 0%, rgba(15, 23, 42, 0.82) 100%)",
+          }}
+        >
+          {formattedDate && (
+            <div
+              className="small text-uppercase mb-1"
+              style={{ letterSpacing: "0.1em", opacity: 0.9 }}
+            >
+              {formattedDate}
+            </div>
+          )}
+          <h2 className="display-6 fw-bold mb-1">{title}</h2>
+          {hostsText && <p className="lead mb-0 opacity-90">{hostsText}</p>}
+        </div>
+      )}
     </div>
   );
 }
@@ -201,6 +209,7 @@ export default function InvitationView() {
   const hostsText = Array.isArray(eventData.hosts)
     ? eventData.hosts.join(" & ")
     : "";
+  const distinctHostsText = hostsText === eventData.title ? "" : hostsText;
 
   const formattedDate = eventData.eventDate
     ? new Date(eventData.eventDate).toLocaleDateString("es-AR", {
@@ -253,12 +262,23 @@ export default function InvitationView() {
 
       <main className="container py-5">
         {isDemo && !enteredDemo ? (
-          <div className={`${theme.cardClass} text-center py-5`}>
+          <div className={`${theme.cardClass} demo-intro text-center py-4 py-md-5`}>
+            {resolvedCoverUrl && (
+              <HeroCoverBanner
+                coverUrl={resolvedCoverUrl}
+                title={eventData.title}
+                hostsText={distinctHostsText}
+                formattedDate={formattedDate}
+                showDetails={false}
+              />
+            )}
             <span className={theme.badgeClass}>
               Vista previa • {templateName}
             </span>
             <h1 className="mt-3 mb-2">{eventData.title}</h1>
-            <p className="lead mb-3">{hostsText}</p>
+            {distinctHostsText && (
+              <p className="lead mb-3">{distinctHostsText}</p>
+            )}
             {eventData.musicUrl && (
               <p className={`small mb-4 ${mutedClass}`}>
                 Esta invitación incluye música de fondo para acompañar la
@@ -268,7 +288,7 @@ export default function InvitationView() {
             <div className="d-flex justify-content-center">
               <button
                 type="button"
-                className="btn btn-dark px-4 py-2"
+                className={`${theme.btnClass} px-4 py-2`}
                 onClick={handleEnterDemo}
               >
                 Entrar a la invitación
@@ -312,12 +332,14 @@ export default function InvitationView() {
               <HeroCoverBanner
                 coverUrl={resolvedCoverUrl}
                 title={eventData.title}
-                hostsText={hostsText}
+                hostsText={distinctHostsText}
                 formattedDate={formattedDate}
               />
 
               <h1 className="mt-2">{eventData.title}</h1>
-              {hostsText && <p className="lead">{hostsText}</p>}
+              {distinctHostsText && (
+                <p className="lead">{distinctHostsText}</p>
+              )}
               {eventData.welcomeMessage && (
                 <p className={mutedClass}>{eventData.welcomeMessage}</p>
               )}
@@ -351,7 +373,11 @@ export default function InvitationView() {
             />
 
             {isActive ? (
-              <RsvpForm slug={invitation.slug} theme={theme} />
+              <RsvpForm
+                slug={invitation.slug}
+                theme={theme}
+                isDemo={isDemo}
+              />
             ) : (
               <div className={`${theme.cardClass} mt-4`}>
                 <p className={`mb-0 ${mutedClass} small`}>

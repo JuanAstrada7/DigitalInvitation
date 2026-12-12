@@ -10,16 +10,18 @@ function ModelCoverPreview({ model }) {
   const [imgFailed, setImgFailed] = useState(false);
   const showImage = Boolean(model.coverImage) && !imgFailed;
   const isDarkPreview = model.bgPreview?.toLowerCase() === "#18141c";
-  const isSerif = ["Vintage", "Classic"].includes(model.templateId);
+  const templateClass = model.templateId.toLowerCase();
 
   return (
     <div
-      className="position-relative overflow-hidden border-bottom"
+      className={`catalog-preview catalog-preview--${templateClass} position-relative overflow-hidden border-bottom`}
       style={{
+        "--preview-border": showImage
+          ? "rgba(255, 255, 255, 0.55)"
+          : model.accentColor,
         backgroundColor: model.bgPreview,
         minHeight: "225px",
         color: showImage ? "#ffffff" : model.accentColor,
-        fontFamily: isSerif ? "Georgia, 'Times New Roman', serif" : "inherit",
       }}
     >
       {showImage && (
@@ -48,7 +50,7 @@ function ModelCoverPreview({ model }) {
       >
         <div className="d-flex justify-content-between align-items-center gap-2">
           <span
-            className="badge rounded-pill px-2 py-1"
+            className="catalog-preview__category-badge badge rounded-pill px-2 py-1"
             style={{
               backgroundColor:
                 showImage || isDarkPreview
@@ -62,7 +64,7 @@ function ModelCoverPreview({ model }) {
             {model.categoryLabel}
           </span>
           <span
-            className="badge rounded-pill px-2 py-1"
+            className="catalog-preview__template-badge badge rounded-pill px-2 py-1"
             style={{
               backgroundColor:
                 showImage || isDarkPreview
@@ -77,13 +79,8 @@ function ModelCoverPreview({ model }) {
         </div>
 
         <div
-          className="my-2 p-3 rounded"
+          className="catalog-preview__title-panel my-2 p-3 rounded"
           style={{
-            border: `1px solid ${
-              showImage || isDarkPreview
-                ? "rgba(255, 255, 255, 0.28)"
-                : "rgba(0, 0, 0, 0.12)"
-            }`,
             backgroundColor: showImage
               ? "rgba(15, 23, 42, 0.22)"
               : "rgba(255, 255, 255, 0.35)",
@@ -241,7 +238,10 @@ export default function Catalog() {
         <div className="row g-4">
           {filteredModels.map((model) => (
             <div key={model.id} className="col-md-6 col-lg-4">
-              <div className="card h-100 border shadow-sm overflow-hidden">
+              <div
+                className={`card h-100 border shadow-sm overflow-hidden catalog-model-card catalog-model-card--${model.templateId.toLowerCase()}`}
+                style={{ "--model-accent": model.accentColor }}
+              >
                 <ModelCoverPreview model={model} />
 
                 <div className="card-body d-flex flex-column">

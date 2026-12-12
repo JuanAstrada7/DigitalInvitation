@@ -130,6 +130,256 @@ body {
   font-family: "Playfair Display", Georgia, serif;
 }
 
+/* Shared theme tokens keep each invitation's sections visually consistent. */
+.inv-theme-minimalist {
+  --inv-accent: #1f2933;
+  --inv-border-color: #d7dce1;
+  --inv-card-radius: 0;
+  --inv-card-shadow: none;
+}
+
+.inv-theme-classic {
+  --inv-accent: #806344;
+  --inv-border-color: #d8c9b3;
+  --inv-card-radius: 0.75rem;
+  --inv-card-shadow: 0 6px 18px rgba(67, 49, 29, 0.08);
+}
+
+.inv-theme-festive {
+  --inv-accent: #be185d;
+  --inv-border-color: #f3c6d6;
+  --inv-card-radius: 1rem;
+  --inv-card-shadow: 0 8px 24px rgba(190, 24, 93, 0.1);
+}
+
+.inv-theme-vintage {
+  --inv-accent: #8c6d46;
+  --inv-border-color: rgba(140, 109, 70, 0.35);
+  --inv-card-radius: 0.2rem;
+  --inv-card-shadow: 0 8px 24px rgba(59, 45, 31, 0.06);
+}
+
+.inv-theme-botanical {
+  --inv-accent: #1f5132;
+  --inv-border-color: rgba(31, 81, 50, 0.22);
+  --inv-card-radius: 0.75rem;
+  --inv-card-shadow: 0 8px 22px rgba(31, 81, 50, 0.07);
+}
+
+.inv-theme-glam {
+  --inv-accent: #d97706;
+  --inv-border-color: rgba(217, 119, 6, 0.35);
+  --inv-card-radius: 1rem;
+  --inv-card-shadow: 0 10px 28px rgba(0, 0, 0, 0.24);
+}
+
+.inv-theme-celestial {
+  --inv-accent: #1d4ed8;
+  --inv-border-color: rgba(29, 78, 216, 0.2);
+  --inv-card-radius: 1rem;
+  --inv-card-shadow: 0 8px 22px rgba(29, 78, 216, 0.08);
+}
+
+.inv-theme-party {
+  --inv-accent: #a9530b;
+  --inv-border-color: #f1d8ae;
+  --inv-card-radius: 1rem;
+  --inv-card-shadow: 0 8px 22px rgba(169, 83, 11, 0.1);
+}
+
+.inv-view .card {
+  border-color: var(--inv-border-color) !important;
+  border-radius: var(--inv-card-radius);
+  box-shadow: var(--inv-card-shadow);
+}
+
+.inv-view .card h2 {
+  color: var(--inv-accent);
+}
+
+.inv-view .card .border {
+  border-color: var(--inv-border-color) !important;
+}
+
+/* Catalog cards use template modifiers rather than one-off styles per model. */
+.catalog-model-card {
+  --model-accent: #1f2933;
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.catalog-model-card:hover {
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14) !important;
+  transform: translateY(-2px);
+}
+
+.catalog-model-card--minimalist {
+  border-color: #cfd4da !important;
+  border-radius: 0;
+}
+
+.catalog-model-card--minimalist .card-body {
+  background-color: #fff;
+}
+
+.catalog-preview__title-panel {
+  border: 1px solid var(--preview-border);
+}
+
+.catalog-model-card--vintage {
+  border-color: #c5aa7d !important;
+  border-radius: 0.2rem;
+  font-family: "Cormorant Garamond", Georgia, serif;
+}
+
+.catalog-model-card--vintage .card-body {
+  background-color: #fcf8ef;
+}
+
+.catalog-model-card--botanical {
+  border-color: #a9c1ad !important;
+  border-radius: 0.75rem;
+}
+
+.catalog-model-card--botanical .card-body {
+  background-color: #f7faf6;
+}
+
+.catalog-model-card--festive {
+  border-color: #efb5c9 !important;
+  border-radius: 1rem;
+}
+
+.catalog-model-card--festive .card-body {
+  background-color: #fff8fa;
+}
+
+.catalog-model-card--glam {
+  border-color: #a66c20 !important;
+  border-radius: 1rem;
+  color: #f8f4fb;
+}
+
+.catalog-model-card--glam .card-body {
+  background-color: #221c29;
+  color: #f8f4fb;
+}
+
+.catalog-model-card--glam .text-muted {
+  color: #c8becf !important;
+}
+
+.catalog-model-card--glam .text-dark {
+  color: #f8f4fb !important;
+}
+
+.catalog-model-card--classic {
+  border-color: #cbb99d !important;
+  border-radius: 0.75rem;
+  font-family: "Cormorant Garamond", Georgia, serif;
+}
+
+.catalog-model-card--classic .card-body {
+  background-color: #fbf8f1;
+}
+
+.catalog-model-card--celestial {
+  border-color: #b7cdea !important;
+  border-radius: 1rem;
+}
+
+.catalog-model-card--celestial .card-body {
+  background-color: #f8fbff;
+}
+
+.catalog-model-card--party {
+  border-color: #e6c690 !important;
+  border-radius: 1rem;
+}
+
+.catalog-model-card--party .card-body {
+  background-color: #fffaf1;
+}
+
+.catalog-model-card:not(.catalog-model-card--minimalist) .btn-dark {
+  background-color: var(--model-accent);
+  border-color: var(--model-accent);
+}
+
+.catalog-model-card:not(.catalog-model-card--minimalist) .btn-dark:hover {
+  filter: brightness(0.9);
+}
+
+.catalog-model-card--glam .btn-dark {
+  color: #21180d;
+}
+
+.catalog-model-card--glam .btn-outline-dark {
+  color: #f8f4fb;
+  border-color: var(--model-accent);
+}
+
+.catalog-model-card--glam .btn-outline-dark:hover {
+  color: #21180d;
+  background-color: var(--model-accent);
+  border-color: var(--model-accent);
+}
+
+.catalog-model-card--glam .btn-link.text-success {
+  color: #86efac !important;
+}
+
+.catalog-preview--minimalist .catalog-preview__title-panel {
+  border-radius: 0 !important;
+}
+
+.catalog-preview--vintage .catalog-preview__title-panel {
+  border-radius: 0.15rem !important;
+  border-style: double !important;
+  font-family: "Cormorant Garamond", Georgia, serif;
+}
+
+.catalog-preview--botanical .catalog-preview__title-panel {
+  border-radius: 1.25rem !important;
+  font-family: "Cormorant Garamond", Georgia, serif;
+}
+
+.catalog-preview--festive .catalog-preview__title-panel {
+  border-radius: 1rem !important;
+  font-family: "Playfair Display", Georgia, serif;
+}
+
+.catalog-preview--glam .catalog-preview__title-panel {
+  border-radius: 0.35rem !important;
+  border-style: double !important;
+  border-width: 3px !important;
+  font-family: "Playfair Display", Georgia, serif;
+}
+
+.catalog-preview--classic .catalog-preview__title-panel {
+  border-radius: 0.35rem !important;
+  font-family: "Cormorant Garamond", Georgia, serif;
+}
+
+.catalog-preview--celestial .catalog-preview__title-panel {
+  border-radius: 1.25rem !important;
+  border-style: dashed !important;
+  font-family: "Cormorant Garamond", Georgia, serif;
+}
+
+.catalog-preview--party .catalog-preview__title-panel {
+  border-radius: 1rem !important;
+  font-family: "Playfair Display", Georgia, serif;
+}
+
+.catalog-preview--vintage .catalog-preview__template-badge,
+.catalog-preview--classic .catalog-preview__template-badge {
+  border-radius: 0.2rem !important;
+}
+
+.catalog-preview--minimalist .catalog-preview__template-badge {
+  border-radius: 0 !important;
+}
+
 /* Ajustes mobile */
 @media (max-width: 576px) {
   .inv-view .card {

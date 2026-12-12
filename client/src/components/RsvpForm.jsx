@@ -2,7 +2,7 @@ import { useState } from "react";
 import Swal from "sweetalert2";
 import { createGuestRsvp } from "../services/api";
 
-export default function RsvpForm({ slug, theme }) {
+export default function RsvpForm({ slug, theme, isDemo = false }) {
   const [fullName, setFullName] = useState("");
   const [attending, setAttending] = useState("yes");
   const [totalPeople, setTotalPeople] = useState(1);
@@ -21,6 +21,7 @@ export default function RsvpForm({ slug, theme }) {
 
   async function handleSubmit(e) {
     e.preventDefault();
+    if (isDemo) return;
 
     if (!fullName.trim()) {
       Swal.fire({
@@ -80,6 +81,12 @@ export default function RsvpForm({ slug, theme }) {
         <h2 className="h4 mb-0">Confirmar asistencia (RSVP)</h2>
         <span className={theme.badgeClass}>{theme.label}</span>
       </div>
+      {isDemo && (
+        <p className="small text-muted mb-3" role="status">
+          Este formulario es solo una vista de ejemplo. Las respuestas no se
+          envían ni se guardan.
+        </p>
+      )}
 
       <form onSubmit={handleSubmit}>
         <div className="mb-3">
@@ -89,6 +96,7 @@ export default function RsvpForm({ slug, theme }) {
             className="form-control"
             placeholder="Ej. Juan Pérez"
             value={fullName}
+            disabled={isDemo}
             onChange={(e) => setFullName(e.target.value)}
           />
         </div>
@@ -99,6 +107,7 @@ export default function RsvpForm({ slug, theme }) {
             <select
               className="form-select"
               value={attending}
+              disabled={isDemo}
               onChange={handleAttendingChange}
             >
               <option value="yes">Sí, ahí estaré</option>
@@ -113,7 +122,7 @@ export default function RsvpForm({ slug, theme }) {
               min="1"
               max="10"
               className="form-control"
-              disabled={attending !== "yes"}
+              disabled={isDemo || attending !== "yes"}
               value={attending === "yes" ? Math.max(1, Number(totalPeople) || 1) : 0}
               onChange={(e) => setTotalPeople(e.target.value)}
             />
@@ -128,6 +137,7 @@ export default function RsvpForm({ slug, theme }) {
               className="form-control"
               placeholder="Ej. Vegetariano, celíaco / sin TACC..."
               value={dietaryRestrictions}
+              disabled={isDemo}
               onChange={(e) => setDietaryRestrictions(e.target.value)}
             />
           </div>
@@ -139,6 +149,7 @@ export default function RsvpForm({ slug, theme }) {
               className="form-control"
               placeholder="Opcional"
               value={songRequest}
+              disabled={isDemo}
               onChange={(e) => setSongRequest(e.target.value)}
             />
           </div>
@@ -151,12 +162,21 @@ export default function RsvpForm({ slug, theme }) {
             className="form-control"
             placeholder="Opcional"
             value={message}
+            disabled={isDemo}
             onChange={(e) => setMessage(e.target.value)}
           />
         </div>
 
-        <button type="submit" className={theme.btnClass} disabled={submitting}>
-          {submitting ? "Enviando..." : "Enviar confirmación"}
+        <button
+          type="submit"
+          className={theme.btnClass}
+          disabled={submitting || isDemo}
+        >
+          {isDemo
+            ? "Envío desactivado en la demo"
+            : submitting
+            ? "Enviando..."
+            : "Enviar confirmación"}
         </button>
       </form>
     </div>

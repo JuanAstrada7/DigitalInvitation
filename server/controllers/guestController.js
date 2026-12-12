@@ -25,6 +25,12 @@ export const createGuestRsvp = async (req, res) => {
       return res.status(404).json({ message: 'Invitación no encontrada' });
     }
 
+    if (invitation.slug.startsWith('demo-')) {
+      return res.status(403).json({
+        message: 'Las invitaciones demo no aceptan confirmaciones',
+      });
+    }
+
     if (invitation.status !== 'active') {
       return res.status(403).json({
         message: 'Esta invitación aún está en modo borrador y no admite confirmaciones',
