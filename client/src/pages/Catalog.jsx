@@ -6,6 +6,10 @@ import {
   buildWhatsAppOrderUrl,
 } from "../data/catalogModels";
 
+const HERO_PREVIEW_MODELS = ["wedding", "quinceanera", "communion"]
+  .map((eventType) => CATALOG_MODELS.find((model) => model.eventType === eventType))
+  .filter(Boolean);
+
 function ModelCoverPreview({ model }) {
   const [imgFailed, setImgFailed] = useState(false);
   const showImage = Boolean(model.coverImage) && !imgFailed;
@@ -124,94 +128,104 @@ export default function Catalog() {
       : CATALOG_MODELS.filter((m) => m.eventType === selectedCategory);
 
   return (
-    <div className="app-surface">
-      <nav className="navbar navbar-expand-lg bg-white border-bottom py-3 sticky-top">
+    <div className="app-surface catalog-page">
+      <nav className="navbar navbar-expand-lg bg-white py-2 sticky-top catalog-navbar">
         <div className="container">
           <Link className="navbar-brand fw-bold" to="/">
             Invitaciones Digitales
           </Link>
-          <div className="d-flex gap-2">
-            <Link to="/solicitar" className="btn btn-dark btn-sm">
-              Hacer mi pedido
-            </Link>
+          <div className="d-flex align-items-center gap-2">
+            <a href="#modelos" className="nav-link d-none d-md-inline">
+              Modelos
+            </a>
+            <a href="#como-funciona" className="nav-link d-none d-md-inline">
+              Cómo funciona
+            </a>
             <Link to="/dashboard" className="btn btn-outline-secondary btn-sm">
               Panel
+            </Link>
+            <Link to="/solicitar" className="btn btn-primary btn-sm">
+              Empezar
             </Link>
           </div>
         </div>
       </nav>
 
-      <header className="py-5 bg-white border-bottom">
-        <div className="container text-center" style={{ maxWidth: "780px" }}>
-          <span className="badge text-bg-light border text-dark mb-3 px-3 py-2">
-            Casamientos • 15 Años • Comuniones • Bautismos • Cumpleaños
-          </span>
-          <h1 className="display-6 fw-bold mb-3">
-            Tu invitación web lista para compartir por WhatsApp
-          </h1>
-          <p className="lead text-muted mb-4">
-            Probá cada modelo en vivo, elegí tu estilo y enviános tus datos. Te
-            armamos una demo personalizada antes de abonar, con confirmación de
-            asistencia integrada y panel de invitados.
-          </p>
-          <div className="d-flex flex-wrap justify-content-center gap-2">
-            <a href="#modelos" className="btn btn-dark px-4">
-              Explorar modelos
-            </a>
-            <a
-              href={buildWhatsAppOrderUrl({
-                modelName: "A definir",
-                categoryLabel: "Consulta general",
-              })}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn btn-success px-4"
-            >
-              Consultar por WhatsApp
-            </a>
+      <header className="catalog-hero">
+        <div className="container">
+          <div className="row align-items-center g-4 g-lg-5">
+            <div className="col-lg-6">
+              <span className="catalog-hero__eyebrow">
+                Momentos únicos, invitaciones a tu estilo
+              </span>
+              <h1 className="catalog-hero__title">
+                Una invitación que da ganas de abrir y compartir
+              </h1>
+              <p className="catalog-hero__description">
+                Elegí un diseño, mirá la demo y compartí todos los detalles en
+                un solo link.
+              </p>
+              <div className="catalog-hero__actions d-flex gap-2">
+                <a href="#modelos" className="btn btn-primary px-4">
+                  Explorar modelos
+                </a>
+                <a
+                  href={buildWhatsAppOrderUrl({
+                    modelName: "A definir",
+                    categoryLabel: "Consulta general",
+                  })}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn-outline-dark px-4"
+                >
+                  Consultar por WhatsApp
+                </a>
+              </div>
+              <div className="catalog-hero__benefits">
+                <span>Demo antes de abonar</span>
+                <span>Confirmación de asistencia</span>
+                <span>Apta para celulares</span>
+              </div>
+            </div>
+
+            <div className="col-lg-6">
+              <div className="catalog-hero-art" aria-hidden="true">
+                {HERO_PREVIEW_MODELS.map((model, index) => (
+                  <div
+                    key={model.id}
+                    className={`catalog-hero-art__card catalog-hero-art__card--${index + 1}`}
+                  >
+                    <img src={model.coverImage} alt="" />
+                    <div className="catalog-hero-art__caption">
+                      <span>{model.name}</span>
+                      <small>{model.categoryLabel}</small>
+                    </div>
+                  </div>
+                ))}
+                <div className="catalog-hero-art__note">
+                  <span className="catalog-hero-art__note-icon">✓</span>
+                  <span>
+                    <strong>Todo en un link</strong>
+                    <small>Detalles, mapa y confirmación</small>
+                  </span>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </header>
 
-      <section className="py-4 border-bottom bg-light">
-        <div className="container">
-          <div className="row g-3 text-center">
-            <div className="col-md-4">
-              <div className="p-3 bg-white rounded border h-100">
-                <div className="fw-bold mb-1">1. Probá la demo</div>
-                <p className="small text-muted mb-0">
-                  Recorré la invitación real con música, cuenta regresiva,
-                  mapas y galería desde el celular o la PC.
-                </p>
-              </div>
-            </div>
-            <div className="col-md-4">
-              <div className="p-3 bg-white rounded border h-100">
-                <div className="fw-bold mb-1">2. Enviá tus datos</div>
-                <p className="small text-muted mb-0">
-                  Completá el formulario con la plantilla ya cargada o
-                  escribinos directo por WhatsApp.
-                </p>
-              </div>
-            </div>
-            <div className="col-md-4">
-              <div className="p-3 bg-white rounded border h-100">
-                <div className="fw-bold mb-1">3. Revisá y compartí</div>
-                <p className="small text-muted mb-0">
-                  Validás tu vista previa antes de pagar y recibís tu link final
-                  con RSVP y panel de anfitriones.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <main id="modelos" className="container py-5">
+      <main id="modelos" className="container py-4 py-lg-5">
         <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
           <div>
-            <h2 className="h4 mb-1">Modelos disponibles</h2>
-            <p className="small text-muted mb-0">
+            <span className="catalog-section-kicker">
+              Diseños para cada ocasión
+            </span>
+            <h2 className="catalog-section-title mb-1">Elegí tu estilo</h2>
+            <p className="catalog-models__intro text-muted mb-0">
+              Abrí una demo para ver cómo se siente cada invitación.
+            </p>
+            <p className="small text-muted mb-0 mt-1">
               {filteredModels.length}{" "}
               {filteredModels.length === 1
                 ? "modelo disponible"
@@ -219,13 +233,20 @@ export default function Catalog() {
             </p>
           </div>
 
-          <div className="d-flex flex-wrap gap-2">
+          <div
+            className="catalog-category-filters d-flex gap-2"
+            role="group"
+            aria-label="Filtrar modelos por evento"
+          >
             {EVENT_CATEGORIES.map((cat) => (
               <button
                 key={cat.id}
                 type="button"
-                className={`btn btn-sm ${
-                  selectedCategory === cat.id ? "btn-dark" : "btn-outline-dark"
+                aria-pressed={selectedCategory === cat.id}
+                className={`btn btn-sm catalog-category-filter ${
+                  selectedCategory === cat.id
+                    ? "catalog-category-filter--active"
+                    : ""
                 }`}
                 onClick={() => setSelectedCategory(cat.id)}
               >
@@ -293,21 +314,63 @@ export default function Catalog() {
           ))}
         </div>
 
-        <section className="mt-5 p-4 p-md-5 bg-white border rounded text-center">
-          <h2 className="h5 fw-bold mb-2">
-            Todo lo que necesitás en un solo link
+        <section id="como-funciona" className="catalog-process mt-5">
+          <div className="catalog-process__heading text-center mb-4">
+            <span className="catalog-section-kicker">
+              Simple y sin sorpresas
+            </span>
+            <h2 className="catalog-section-title mb-2">
+              De la demo a tu invitación en 3 pasos
+            </h2>
+            <p className="text-muted mb-0">
+              Revisás tu diseño personalizado antes de confirmar el pedido.
+            </p>
+          </div>
+          <div className="row g-3">
+            <div className="col-md-4">
+              <article className="catalog-process__step h-100">
+                <span className="catalog-process__number">01</span>
+                <h3>Explorá los modelos</h3>
+                <p>
+                  Elegí una categoría y recorré las demos desde el celular o la
+                  computadora.
+                </p>
+              </article>
+            </div>
+            <div className="col-md-4">
+              <article className="catalog-process__step h-100">
+                <span className="catalog-process__number">02</span>
+                <h3>Contanos los detalles</h3>
+                <p>
+                  Completá la solicitud con la plantilla elegida o escribinos
+                  por WhatsApp.
+                </p>
+              </article>
+            </div>
+            <div className="col-md-4">
+              <article className="catalog-process__step h-100">
+                <span className="catalog-process__number">03</span>
+                <h3>Revisá tu demo</h3>
+                <p>
+                  Te compartimos una vista previa personalizada para que
+                  revises los datos antes de abonar.
+                </p>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <section className="catalog-cta mt-4 p-4 p-md-5 text-center">
+          <span className="catalog-section-kicker">¿Tenés dudas?</span>
+          <h2 className="h4 fw-bold mb-2">
+            Te ayudamos a elegir la invitación ideal
           </h2>
-          <p
-            className="text-muted small mb-4 mx-auto"
-            style={{ maxWidth: "640px" }}
-          >
-            Cada invitación incluye confirmación de asistencia integrada (RSVP)
-            para tus invitados, ubicaciones con mapa, mesa de regalos y acceso
-            a tu panel para organizar respuestas sin depender de formularios
-            externos.
+          <p className="text-muted small mb-4 mx-auto">
+            Según el modelo, podés incluir confirmación de asistencia,
+            ubicaciones, galería y mesa de regalos, todo desde un mismo link.
           </p>
           <div className="d-flex flex-wrap justify-content-center gap-2">
-            <Link to="/solicitar" className="btn btn-dark px-4">
+            <Link to="/solicitar" className="btn btn-primary px-4">
               Empezar mi solicitud
             </Link>
             <a

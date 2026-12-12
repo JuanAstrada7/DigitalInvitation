@@ -381,8 +381,8 @@ export default function InvitationView() {
             ) : (
               <div className={`${theme.cardClass} mt-4`}>
                 <p className={`mb-0 ${mutedClass} small`}>
-                  El formulario de confirmación de asistencia (RSVP) se habilita
-                  automáticamente una vez que la invitación esté activa.
+                  El formulario para confirmar asistencia se habilita
+                  automáticamente cuando la invitación esté activa.
                 </p>
               </div>
             )}

@@ -201,9 +201,9 @@ export default function RequestForm() {
             <p className="text-muted mb-3">
               Armamos tu borrador preliminar con el código{" "}
               <strong>{createdOrder.slug}</strong>. Es un adelanto inicial con tus
-              datos básicos: <strong>la música, las fotos y la confirmación de
-              invitados (RSVP)</strong> se terminan de incorporar al armar el demo y
-              se habilitan al activar la invitación.
+              datos básicos: <strong>la música, las fotos y el formulario para
+              confirmar asistencia</strong> se terminan de incorporar al armar el
+              demo y se habilitan al activar la invitación.
             </p>
             <p className="text-muted small mb-4">
               Avisanos por WhatsApp para coordinar los últimos detalles y pasarte el

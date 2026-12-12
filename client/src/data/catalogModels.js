@@ -18,7 +18,8 @@ export const CATALOG_MODELS = [
     categoryLabel: "Casamiento",
     name: "Vintage Romance",
     tagline: "Tipografía clásica, tonos cálidos y estilo editorial romántico.",
-    highlight: "Clásico atemporal con cuenta regresiva y RSVP",
+    highlight:
+      "Clásico atemporal con cuenta regresiva y confirmación de asistencia",
     demoSlug: "demo-vintage-boda",
     coverImage: "/assets/demos/bodas/vintage-cover.webp",
     sampleCouple: "Camila & Tomás",
@@ -29,7 +30,7 @@ export const CATALOG_MODELS = [
       "Música de fondo",
       "Mapa salón / iglesia",
       "Mesa de regalos",
-      "RSVP",
+      "Confirmación de asistencia",
     ],
   },
   {
@@ -50,7 +51,7 @@ export const CATALOG_MODELS = [
       "Música de fondo",
       "Ubicación GPS",
       "Alias / CBU",
-      "RSVP",
+      "Confirmación de asistencia",
     ],
   },
   {
@@ -71,7 +72,7 @@ export const CATALOG_MODELS = [
       "Galería de fotos",
       "Mapa ceremonia y fiesta",
       "Mesa de regalos",
-      "RSVP",
+      "Confirmación de asistencia",
     ],
   },
 
@@ -94,7 +95,7 @@ export const CATALOG_MODELS = [
       "Música / sugerencias",
       "Dress code",
       "Galería",
-      "RSVP",
+      "Confirmación de asistencia",
     ],
   },
   {
@@ -115,7 +116,7 @@ export const CATALOG_MODELS = [
       "Música de fondo",
       "Galería",
       "Mapa del salón",
-      "RSVP",
+      "Confirmación de asistencia",
     ],
   },
 
@@ -179,7 +180,7 @@ export const CATALOG_MODELS = [
       "Cuenta regresiva",
       "Sugerencia de temas",
       "Ubicación",
-      "RSVP",
+      "Confirmación de asistencia",
     ],
   },
   {
