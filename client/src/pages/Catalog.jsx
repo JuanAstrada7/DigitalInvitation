@@ -5,6 +5,7 @@ import {
   EVENT_CATEGORIES,
   buildWhatsAppOrderUrl,
 } from "../data/catalogModels";
+import { WhatsAppIcon } from "../components/ActionIcons";
 
 const HERO_PREVIEW_MODELS = ["wedding", "quinceanera", "communion"]
   .map((eventType) => CATALOG_MODELS.find((model) => model.eventType === eventType))
@@ -18,103 +19,64 @@ function ModelCoverPreview({ model }) {
 
   return (
     <div
-      className={`catalog-preview catalog-preview--${templateClass} position-relative overflow-hidden border-bottom`}
+      className={`catalog-preview catalog-preview--${templateClass}`}
       style={{
-        "--preview-border": showImage
-          ? "rgba(255, 255, 255, 0.55)"
-          : model.accentColor,
-        backgroundColor: model.bgPreview,
-        minHeight: "225px",
-        color: showImage ? "#ffffff" : model.accentColor,
+        "--preview-background": model.bgPreview,
       }}
     >
-      {showImage && (
-        <>
-          <img
-            src={model.coverImage}
-            alt={`Vista previa ${model.name}`}
-            loading="lazy"
-            onError={() => setImgFailed(true)}
-            className="position-absolute top-0 start-0 w-100 h-100"
-            style={{ objectFit: "cover" }}
-          />
-          <div
-            className="position-absolute top-0 start-0 w-100 h-100"
-            style={{
-              background:
-                "linear-gradient(180deg, rgba(15, 23, 42, 0.28) 0%, rgba(15, 23, 42, 0.78) 100%)",
-            }}
-          />
-        </>
-      )}
-
-      <div
-        className="position-relative d-flex flex-column justify-content-between h-100 p-3 text-center"
-        style={{ minHeight: "225px" }}
-      >
-        <div className="d-flex justify-content-between align-items-center gap-2">
-          <span
-            className="catalog-preview__category-badge badge rounded-pill px-2 py-1"
-            style={{
-              backgroundColor:
-                showImage || isDarkPreview
-                  ? "rgba(0, 0, 0, 0.45)"
-                  : "rgba(255, 255, 255, 0.9)",
-              color: showImage || isDarkPreview ? "#ffffff" : "#1f2937",
-              border: "1px solid rgba(255, 255, 255, 0.25)",
-              fontSize: "0.7rem",
-            }}
-          >
-            {model.categoryLabel}
-          </span>
-          <span
-            className="catalog-preview__template-badge badge rounded-pill px-2 py-1"
-            style={{
-              backgroundColor:
-                showImage || isDarkPreview
-                  ? "rgba(255, 255, 255, 0.16)"
-                  : "rgba(0, 0, 0, 0.06)",
-              color: showImage || isDarkPreview ? "#f8fafc" : model.accentColor,
-              fontSize: "0.68rem",
-            }}
-          >
-            {model.templateId}
-          </span>
-        </div>
-
-        <div
-          className="catalog-preview__title-panel my-2 p-3 rounded"
+      <div className="catalog-preview__badges">
+        <span
+          className="catalog-preview__category-badge badge rounded-pill px-2 py-1"
           style={{
-            backgroundColor: showImage
-              ? "rgba(15, 23, 42, 0.22)"
-              : "rgba(255, 255, 255, 0.35)",
-            backdropFilter: showImage ? "blur(2px)" : "none",
+            backgroundColor: isDarkPreview ? "rgba(0, 0, 0, 0.45)" : "#ffffff",
+            color: isDarkPreview ? "#ffffff" : "#1f2937",
+            fontSize: "0.7rem",
           }}
         >
-          {model.sampleCouple && (
-            <div
-              className="small text-uppercase mb-1"
-              style={{ letterSpacing: "0.08em", fontSize: "0.68rem", opacity: 0.9 }}
-            >
-              {model.sampleCouple}
-            </div>
+          {model.categoryLabel}
+        </span>
+        <span
+          className="catalog-preview__template-badge badge rounded-pill px-2 py-1"
+          style={{
+            backgroundColor: isDarkPreview
+              ? "rgba(255, 255, 255, 0.16)"
+              : "rgba(0, 0, 0, 0.06)",
+            color: isDarkPreview ? "#f8fafc" : model.accentColor,
+            fontSize: "0.68rem",
+          }}
+        >
+          {model.templateId}
+        </span>
+      </div>
+
+      <div className="catalog-preview__device" aria-hidden="true">
+        <div
+          className={`catalog-preview__screen ${
+            showImage ? "" : "catalog-preview__screen--placeholder"
+          }`}
+        >
+          {showImage ? (
+            <img
+              src={model.coverImage}
+              alt=""
+              loading="lazy"
+              onError={() => setImgFailed(true)}
+            />
+          ) : (
+            <div className="catalog-preview__placeholder" />
           )}
-          <h3 className="h5 fw-bold mb-1">{model.name}</h3>
-          <div className="small" style={{ opacity: 0.85, fontSize: "0.75rem" }}>
-            Invitación interactiva
+          <div
+            className={`catalog-preview__screen-copy ${
+              showImage ? "" : "catalog-preview__screen-copy--placeholder"
+            }`}
+          >
+            <span>{model.sampleCouple || model.categoryLabel}</span>
+            <strong>{model.templateId}</strong>
           </div>
         </div>
-
-        <div
-          className="small"
-          style={{
-            fontSize: "0.72rem",
-            opacity: 0.9,
-          }}
-        >
-          Vista previa del diseño
-        </div>
       </div>
+
+      <span className="catalog-preview__note">Vista previa en celular</span>
     </div>
   );
 }
@@ -176,8 +138,11 @@ export default function Catalog() {
                   })}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="btn btn-outline-dark px-4"
+                  className="btn btn-outline-dark px-4 d-inline-flex align-items-center justify-content-center gap-2"
                 >
+                  <span className="catalog-whatsapp-icon">
+                    <WhatsAppIcon />
+                  </span>
                   Consultar por WhatsApp
                 </a>
               </div>
@@ -266,6 +231,7 @@ export default function Catalog() {
                 <ModelCoverPreview model={model} />
 
                 <div className="card-body d-flex flex-column">
+                  <h3 className="h5 fw-bold mb-2">{model.name}</h3>
                   {model.highlight && (
                     <div className="small fw-semibold text-dark mb-1">
                       {model.highlight}
@@ -273,12 +239,17 @@ export default function Catalog() {
                   )}
                   <p className="small text-muted mb-3">{model.tagline}</p>
 
-                  <ul className="list-unstyled small mb-4">
-                    {model.features.map((feat) => (
+                  <ul className="catalog-model-card__features list-unstyled small mb-3">
+                    {model.features.slice(0, 3).map((feat) => (
                       <li key={feat} className="mb-1">
-                        ✓ {feat}
+                        {feat}
                       </li>
                     ))}
+                    {model.features.length > 3 && (
+                      <li className="catalog-model-card__more-features">
+                        +{model.features.length - 3} más en la demo
+                      </li>
+                    )}
                   </ul>
 
                   <div className="mt-auto d-grid gap-2">
@@ -303,9 +274,11 @@ export default function Catalog() {
                       })}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="btn btn-link btn-sm text-success text-decoration-none fw-semibold"
+                      className="btn btn-link btn-sm text-success text-decoration-none fw-semibold d-inline-flex align-items-center justify-content-center gap-1"
+                      aria-label={`Consultar por WhatsApp sobre ${model.name}`}
                     >
-                      Consultar por WhatsApp →
+                      <WhatsAppIcon />
+                      Consultar por WhatsApp
                     </a>
                   </div>
                 </div>
@@ -380,8 +353,9 @@ export default function Catalog() {
               })}
               target="_blank"
               rel="noopener noreferrer"
-              className="btn btn-outline-success px-4"
+              className="btn btn-outline-success px-4 d-inline-flex align-items-center justify-content-center gap-2"
             >
+              <WhatsAppIcon />
               Hablar por WhatsApp
             </a>
           </div>

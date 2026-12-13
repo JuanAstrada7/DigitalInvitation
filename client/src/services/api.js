@@ -30,7 +30,7 @@ async function request(path, options = {}) {
   const res = await fetch(`${API_URL}${path}`, {
     ...restOptions,
     headers: {
-      "Content-Type": "application/json",
+      ...(restOptions.body != null ? { "Content-Type": "application/json" } : {}),
       ...authHeaders,
       ...headers,
     },

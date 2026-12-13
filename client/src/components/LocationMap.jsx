@@ -1,3 +1,5 @@
+import { LocationIcon } from "./ActionIcons";
+
 function normalizeLocations(locations) {
   if (!locations) return [];
   if (Array.isArray(locations)) {
@@ -115,8 +117,9 @@ export default function LocationMap({
                         href={mapLink}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className={theme.btnClass}
+                        className={`${theme.btnClass} d-inline-flex align-items-center gap-2`}
                       >
+                        <LocationIcon />
                         ¿Cómo llegar?
                       </a>
                     )}

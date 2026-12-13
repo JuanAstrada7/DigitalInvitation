@@ -6,6 +6,7 @@ import Gallery from "../components/Gallery";
 import MusicPlayer from "../components/MusicPlayer";
 import RsvpForm from "../components/RsvpForm";
 import LocationMap from "../components/LocationMap";
+import { CopyIcon } from "../components/ActionIcons";
 import { getTemplateConfig } from "../data/templateThemes";
 import { CATALOG_MODELS } from "../data/catalogModels";
 import { getInvitationBySlug } from "../services/api";
@@ -45,18 +46,20 @@ function GiftRegistrySection({ giftRegistry, theme }) {
         {giftRegistry.alias && (
           <button
             type="button"
-            className="btn btn-outline-secondary btn-sm"
+            className="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-2"
             onClick={() => copyValue(giftRegistry.alias, "Alias")}
           >
+            <CopyIcon />
             Copiar Alias: <strong>{giftRegistry.alias}</strong>
           </button>
         )}
         {giftRegistry.cbu && (
           <button
             type="button"
-            className="btn btn-outline-secondary btn-sm"
+            className="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-2"
             onClick={() => copyValue(giftRegistry.cbu, "CBU / CVU")}
           >
+            <CopyIcon />
             Copiar CBU: <strong>{giftRegistry.cbu}</strong>
           </button>
         )}
