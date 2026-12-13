@@ -40,7 +40,7 @@ export default function Countdown({ eventDate, theme }) {
   ];
 
   return (
-    <div className={`${theme.cardClass} mt-4`}>
+    <div className={`${theme.cardClass} mt-4 invitation-section invitation-section--countdown`}>
       <h2 className="h5 mb-3">Falta muy poco</h2>
       <div className="row g-2 text-center">
         {items.map((item) => (

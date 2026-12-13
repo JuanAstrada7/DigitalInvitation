@@ -37,7 +37,7 @@ function GiftRegistrySection({ giftRegistry, theme }) {
   };
 
   return (
-    <div className={`${theme.cardClass} mt-4`}>
+    <div className={`${theme.cardClass} mt-4 invitation-section invitation-section--gifts`}>
       <h2 className="h5 mb-2">Mesa de regalos</h2>
       {giftRegistry.message && (
         <p className={`${mutedClass} small mb-3`}>{giftRegistry.message}</p>
@@ -73,49 +73,61 @@ function HeroCoverBanner({
   title,
   hostsText,
   formattedDate,
-  showDetails = true,
+  immersive = false,
 }) {
-  const [imgError, setImgError] = useState(false);
-
-  useEffect(() => {
-    setImgError(false);
-  }, [coverUrl]);
+  const [failedCoverUrl, setFailedCoverUrl] = useState("");
+  const imgError = failedCoverUrl === coverUrl;
 
   if (!coverUrl || imgError) return null;
 
   return (
     <div
-      className="position-relative overflow-hidden rounded-3 mb-4"
-      style={{ minHeight: showDetails ? "320px" : "240px", maxHeight: "460px" }}
+      className={`invitation-cover position-relative overflow-hidden ${
+        immersive ? "invitation-cover--immersive" : "rounded-3 mb-4"
+      }`}
+      style={
+        immersive
+          ? undefined
+          : { minHeight: "320px", maxHeight: "460px" }
+      }
     >
       <img
         src={coverUrl}
         alt={title || "Portada del evento"}
-        onError={() => setImgError(true)}
+        onError={() => setFailedCoverUrl(coverUrl)}
         className="w-100 h-100 position-absolute top-0 start-0"
         style={{ objectFit: "cover" }}
       />
-      {showDetails && (
-        <div
-          className="position-relative d-flex flex-column justify-content-end text-white p-4 p-md-5"
-          style={{
-            minHeight: "320px",
-            background:
-              "linear-gradient(180deg, rgba(15, 23, 42, 0.15) 0%, rgba(15, 23, 42, 0.82) 100%)",
-          }}
-        >
-          {formattedDate && (
-            <div
-              className="small text-uppercase mb-1"
-              style={{ letterSpacing: "0.1em", opacity: 0.9 }}
-            >
-              {formattedDate}
-            </div>
-          )}
+      <div
+        className={`invitation-cover__content position-relative d-flex flex-column justify-content-end text-white p-4 p-md-5 ${
+          immersive ? "invitation-cover__content--immersive" : ""
+        }`}
+        style={{
+          minHeight: immersive ? "100%" : "320px",
+          background:
+            "linear-gradient(180deg, rgba(15, 23, 42, 0.08) 0%, rgba(15, 23, 42, 0.78) 100%)",
+        }}
+      >
+        {formattedDate && (
+          <div className="invitation-cover__date small text-uppercase mb-2">
+            {formattedDate}
+          </div>
+        )}
+        {immersive ? (
+          <h1 className="invitation-cover__title display-5 fw-bold mb-1">
+            {title}
+          </h1>
+        ) : (
           <h2 className="display-6 fw-bold mb-1">{title}</h2>
-          {hostsText && <p className="lead mb-0 opacity-90">{hostsText}</p>}
-        </div>
-      )}
+        )}
+        {hostsText && <p className="lead mb-0 opacity-90">{hostsText}</p>}
+        {immersive && (
+          <a className="invitation-cover__scroll-link" href="#invitation-content">
+            <span>Deslizá para descubrir</span>
+            <span aria-hidden="true">↓</span>
+          </a>
+        )}
+      </div>
     </div>
   );
 }
@@ -125,13 +137,6 @@ export default function InvitationView() {
   const [invitation, setInvitation] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [enteredDemo, setEnteredDemo] = useState(false);
-  const [musicPlaySignal, setMusicPlaySignal] = useState(0);
-
-  useEffect(() => {
-    setEnteredDemo(false);
-    setMusicPlaySignal(0);
-  }, [slug]);
 
   useEffect(() => {
     async function loadInvitation() {
@@ -222,13 +227,6 @@ export default function InvitationView() {
       })
     : "";
 
-  const handleEnterDemo = () => {
-    setEnteredDemo(true);
-    if (eventData.musicUrl) {
-      setMusicPlaySignal((prev) => prev + 1);
-    }
-  };
-
   const shareOnWhatsApp = () => {
     const publicUrl = `${window.location.origin}/${invitation.slug}`;
     const text = `¡Te invito a ${
@@ -263,54 +261,58 @@ export default function InvitationView() {
         </div>
       )}
 
-      <main className="container py-5">
-        {isDemo && !enteredDemo ? (
-          <div className={`${theme.cardClass} demo-intro text-center py-4 py-md-5`}>
-            {resolvedCoverUrl && (
-              <HeroCoverBanner
-                coverUrl={resolvedCoverUrl}
-                title={eventData.title}
-                hostsText={distinctHostsText}
-                formattedDate={formattedDate}
-                showDetails={false}
-              />
-            )}
-            <span className={theme.badgeClass}>
-              Vista previa • {templateName}
-            </span>
-            <h1 className="mt-3 mb-2">{eventData.title}</h1>
-            {distinctHostsText && (
-              <p className="lead mb-3">{distinctHostsText}</p>
-            )}
-            {eventData.musicUrl && (
-              <p className={`small mb-4 ${mutedClass}`}>
-                Esta invitación incluye música de fondo para acompañar la
-                experiencia.
-              </p>
-            )}
-            <div className="d-flex justify-content-center">
-              <button
-                type="button"
-                className={`${theme.btnClass} px-4 py-2`}
-                onClick={handleEnterDemo}
-              >
-                Entrar a la invitación
-              </button>
-            </div>
+      <main className={isDemo ? "invitation-demo-main" : "container py-5"}>
+        {isDraft && (
+          <div className="alert alert-warning border-warning mb-4" role="alert">
+            <strong>Vista previa en borrador:</strong> esta invitación aún no
+            fue activada. Completá el pago para habilitar el envío por WhatsApp
+            y la confirmación de invitados.
           </div>
-        ) : (
-          <>
-            {isDraft && (
-              <div
-                className="alert alert-warning border-warning mb-4"
-                role="alert"
-              >
-                <strong>Vista previa en borrador:</strong> esta invitación aún no
-                fue activada. Completá el pago para habilitar el envío por
-                WhatsApp y la confirmación de invitados.
-              </div>
-            )}
+        )}
 
+        {isDemo && (
+          <HeroCoverBanner
+            coverUrl={resolvedCoverUrl}
+            title={eventData.title}
+            hostsText={distinctHostsText}
+            formattedDate={formattedDate}
+            immersive
+          />
+        )}
+
+        <div
+          id={isDemo ? "invitation-content" : undefined}
+          className={
+            isDemo ? "container invitation-demo-content py-4 py-lg-5" : ""
+          }
+        >
+          {isDemo && <MusicPlayer musicUrl={eventData.musicUrl} theme={theme} />}
+
+          {isDemo ? (
+            <section
+              id="invitation-details"
+              className={`${theme.cardClass} mt-4 invitation-section invitation-section--details`}
+            >
+              <h2 className="h5 mb-3">Detalles del evento</h2>
+              {eventData.welcomeMessage && (
+                <p className={mutedClass}>{eventData.welcomeMessage}</p>
+              )}
+              <div className="row g-3">
+                <div className="col-sm-6">
+                  <div className="small text-uppercase fw-semibold mb-1">
+                    Fecha
+                  </div>
+                  <div>{formattedDate || "Por confirmar"}</div>
+                </div>
+                <div className="col-sm-6">
+                  <div className="small text-uppercase fw-semibold mb-1">
+                    Dress Code
+                  </div>
+                  <div>{eventData.dressCode || "Elegante"}</div>
+                </div>
+              </div>
+            </section>
+          ) : (
             <div className={theme.cardClass}>
               <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                 <span className={`${mutedClass} small`}>
@@ -356,41 +358,35 @@ export default function InvitationView() {
                 <strong>Dress Code:</strong> {eventData.dressCode || "Elegante"}
               </p>
             </div>
+          )}
 
-            <Countdown eventDate={eventData.eventDate} theme={theme} />
-            <MusicPlayer
-              musicUrl={eventData.musicUrl}
-              theme={theme}
-              playSignal={musicPlaySignal}
-            />
-            <Gallery images={eventData.galleryImages} theme={theme} />
-            <LocationMap
-              locations={invitation.locations}
-              theme={theme}
-              eventDate={eventData.eventDate}
-              eventTitle={eventData.title}
-            />
-            <GiftRegistrySection
-              giftRegistry={invitation.giftRegistry}
-              theme={theme}
-            />
+          {!isDemo && (
+            <MusicPlayer musicUrl={eventData.musicUrl} theme={theme} />
+          )}
+          <Countdown eventDate={eventData.eventDate} theme={theme} />
+          <Gallery images={eventData.galleryImages} theme={theme} />
+          <LocationMap
+            locations={invitation.locations}
+            theme={theme}
+            eventDate={eventData.eventDate}
+            eventTitle={eventData.title}
+          />
+          <GiftRegistrySection
+            giftRegistry={invitation.giftRegistry}
+            theme={theme}
+          />
 
-            {isActive ? (
-              <RsvpForm
-                slug={invitation.slug}
-                theme={theme}
-                isDemo={isDemo}
-              />
-            ) : (
-              <div className={`${theme.cardClass} mt-4`}>
-                <p className={`mb-0 ${mutedClass} small`}>
-                  El formulario para confirmar asistencia se habilita
-                  automáticamente cuando la invitación esté activa.
-                </p>
-              </div>
-            )}
-          </>
-        )}
+          {isActive ? (
+            <RsvpForm slug={invitation.slug} theme={theme} isDemo={isDemo} />
+          ) : (
+            <div className={`${theme.cardClass} mt-4`}>
+              <p className={`mb-0 ${mutedClass} small`}>
+                El formulario para confirmar asistencia se habilita
+                automáticamente cuando la invitación esté activa.
+              </p>
+            </div>
+          )}
+        </div>
       </main>
     </div>
   );

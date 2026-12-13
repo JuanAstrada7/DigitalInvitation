@@ -70,7 +70,7 @@ export default function LocationMap({
   const mutedClass = theme?.mutedClass || "text-muted";
 
   return (
-    <div className={`${theme.cardClass} mt-4`}>
+    <div className={`${theme.cardClass} mt-4 invitation-section invitation-section--locations`}>
       <h2 className="h5 mb-3">Ubicaciones</h2>
       <div className="row g-3">
         {items.map((loc, idx) => {

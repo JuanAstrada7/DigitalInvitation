@@ -76,7 +76,7 @@ export default function RsvpForm({ slug, theme, isDemo = false }) {
   }
 
   return (
-    <div className={`${theme.cardClass} mt-4`}>
+    <div className={`${theme.cardClass} mt-4 invitation-section invitation-section--rsvp`}>
       <div className="d-flex justify-content-between align-items-center mb-3">
         <h2 className="h4 mb-0">Confirmá tu asistencia</h2>
         <span className={theme.badgeClass}>{theme.label}</span>

@@ -24,7 +24,7 @@ export default function Gallery({ images, theme }) {
   const mutedClass = theme?.mutedClass || "text-muted";
 
   return (
-    <div className={`${theme.cardClass} mt-4`}>
+    <div className={`${theme.cardClass} mt-4 invitation-section invitation-section--gallery`}>
       <h2 className="h5 mb-3">Galería</h2>
       <div className="row g-3">
         {photos.map((photo) => (

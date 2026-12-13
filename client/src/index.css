@@ -201,6 +201,81 @@ body {
   border-color: var(--inv-border-color) !important;
 }
 
+.invitation-demo-main {
+  padding-bottom: 3rem;
+}
+
+.invitation-demo-content {
+  max-width: 1100px;
+  scroll-margin-top: 5rem;
+}
+
+.invitation-cover--immersive {
+  height: clamp(32rem, calc(100vh - 3rem), 56rem);
+  height: clamp(32rem, calc(100svh - 3rem), 56rem);
+  margin-bottom: 0;
+}
+
+.invitation-cover__content--immersive {
+  min-height: 100% !important;
+  padding: clamp(2rem, 8vw, 7rem) !important;
+}
+
+.invitation-cover--immersive .invitation-cover__title {
+  max-width: 16ch;
+  font-size: clamp(2.5rem, 6vw, 5.25rem);
+  line-height: 0.98;
+}
+
+.invitation-cover__date {
+  letter-spacing: 0.12em;
+  opacity: 0.92;
+}
+
+.invitation-cover__scroll-link {
+  display: inline-flex;
+  width: fit-content;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 1.75rem;
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 0.84rem;
+  text-decoration: none;
+}
+
+.invitation-cover__scroll-link:hover {
+  color: #fff;
+}
+
+.invitation-cover__scroll-link span:last-child {
+  display: grid;
+  width: 2.25rem;
+  height: 2.25rem;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  border-radius: 50%;
+  font-size: 1.2rem;
+  transition: transform 0.2s ease;
+}
+
+.invitation-cover__scroll-link:hover span:last-child {
+  transform: translateY(3px);
+}
+
+.inv-view .invitation-section {
+  border-top: 3px solid var(--inv-accent) !important;
+  background-image: radial-gradient(
+    ellipse at 100% 0,
+    rgba(255, 255, 255, 0.14),
+    transparent 48%
+  );
+}
+
+.invitation-section--music audio {
+  margin-top: 0.5rem;
+}
+
 .action-icon {
   display: inline-block;
   width: 1em;
@@ -776,6 +851,16 @@ body {
 
 /* Ajustes mobile */
 @media (max-width: 576px) {
+  .invitation-cover--immersive {
+    height: calc(100vh - 3rem);
+    height: calc(100svh - 3rem);
+    min-height: 30rem;
+  }
+
+  .invitation-cover__content--immersive {
+    padding: 2rem 1.25rem !important;
+  }
+
   .inv-view .card {
     padding: 1.25rem !important;
   }
