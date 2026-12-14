@@ -7,13 +7,14 @@ import {
   updateInvitation,
 } from '../controllers/invitationController.js';
 import { requireAdminAuth, requireHostOrAdminAuth } from '../middleware/auth.js';
+import { parseInvitationImageUploads } from '../middleware/invitationImageUpload.js';
 
 const router = Router();
 
 // Rutas públicas
 router.get('/', requireAdminAuth, listInvitations);
 router.get('/:slug', getInvitationBySlug);
-router.post('/', createInvitation); // Crea el borrador antes del pago
+router.post('/', parseInvitationImageUploads, createInvitation); // Crea el borrador antes del pago
 
 // Rutas protegidas
 router.put('/:slug', requireHostOrAdminAuth, updateInvitation);

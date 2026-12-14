@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import Swal from "sweetalert2";
 import { createInvitation } from "../services/api";
@@ -17,8 +17,26 @@ function generateSlugFromTitle(title) {
   return `${base || "invitacion"}-${suffix}`;
 }
 
-function isDirectImageUrl(url) {
-  return /^https?:\/\/.+\.(jpg|jpeg|png|webp|gif|avif)(\?.*)?$/i.test(url);
+const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
+const MAX_GALLERY_IMAGES = 3;
+const ACCEPTED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+
+function getImageFileError(file) {
+  if (!ACCEPTED_IMAGE_TYPES.has(file.type)) {
+    return "Usá una imagen JPG, PNG o WebP.";
+  }
+  if (file.size > MAX_IMAGE_SIZE_BYTES) {
+    return "Cada foto puede pesar hasta 5 MB.";
+  }
+  return "";
+}
+
+function getImageFileKey(file) {
+  return `${file.name}:${file.size}:${file.lastModified}`;
+}
+
+function isDirectMp3Url(url) {
+  return /^https?:\/\/.*\.mp3(\?.*)?$/i.test(url);
 }
 
 export default function RequestForm() {
@@ -38,7 +56,10 @@ export default function RequestForm() {
   const [partyPlace, setPartyPlace] = useState("");
 
   const [musicReference, setMusicReference] = useState("");
-  const [photosFolderOrUrls, setPhotosFolderOrUrls] = useState("");
+  const [coverSource, setCoverSource] = useState("model");
+  const [coverImageFile, setCoverImageFile] = useState(null);
+  const [coverPreviewUrl, setCoverPreviewUrl] = useState("");
+  const [galleryImageFiles, setGalleryImageFiles] = useState([]);
   const [giftAlias, setGiftAlias] = useState("");
   const [giftMessage, setGiftMessage] = useState("");
 
@@ -47,6 +68,12 @@ export default function RequestForm() {
 
   const [submitting, setSubmitting] = useState(false);
   const [createdOrder, setCreatedOrder] = useState(null);
+  const coverPreviewUrlRef = useRef("");
+  const galleryPreviewUrlsRef = useRef(new Set());
+  const galleryImageSequenceRef = useRef(0);
+
+  const trimmedMusicReference = musicReference.trim();
+  const hasDirectMp3 = isDirectMp3Url(trimmedMusicReference);
 
   const normalizedTemplate = String(templateId || "").trim().toLowerCase();
   const selectedModel =
@@ -62,9 +89,132 @@ export default function RequestForm() {
     CATALOG_MODELS[0];
 
   const isDarkPreview = selectedModel.bgPreview?.toLowerCase() === "#18141c";
+  const activeCoverPreview =
+    coverSource === "personal" ? coverPreviewUrl : selectedModel.coverImage;
+
+  useEffect(
+    () => () => {
+      if (coverPreviewUrlRef.current) {
+        URL.revokeObjectURL(coverPreviewUrlRef.current);
+      }
+      galleryPreviewUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+    },
+    []
+  );
+
+  function handleCoverFileChange(event) {
+    const file = event.currentTarget.files?.[0] || null;
+    event.currentTarget.value = "";
+    if (!file) return;
+
+    const fileError = getImageFileError(file);
+    if (fileError) {
+      Swal.fire({
+        icon: "warning",
+        title: "No se pudo agregar la portada",
+        text: fileError,
+      });
+      return;
+    }
+
+    if (coverPreviewUrlRef.current) {
+      URL.revokeObjectURL(coverPreviewUrlRef.current);
+    }
+    const previewUrl = URL.createObjectURL(file);
+    coverPreviewUrlRef.current = previewUrl;
+    setCoverImageFile(file);
+    setCoverPreviewUrl(previewUrl);
+    setCoverSource("personal");
+  }
+
+  function handleGalleryFilesChange(event) {
+    const files = Array.from(event.currentTarget.files || []);
+    event.currentTarget.value = "";
+    if (files.length === 0) return;
+
+    if (galleryImageFiles.length + files.length > MAX_GALLERY_IMAGES) {
+      Swal.fire({
+        icon: "warning",
+        title: "La galería admite hasta tres fotos",
+        text: `Ya seleccionaste ${galleryImageFiles.length}. Quitá alguna o elegí menos archivos.`,
+      });
+      return;
+    }
+
+    const invalidFile = files.find((file) => getImageFileError(file));
+    if (invalidFile) {
+      Swal.fire({
+        icon: "warning",
+        title: "No se pudieron agregar las fotos",
+        text: getImageFileError(invalidFile),
+      });
+      return;
+    }
+
+    const existingImageKeys = new Set(
+      galleryImageFiles.map((image) => getImageFileKey(image.file))
+    );
+    if (coverSource === "personal" && coverImageFile) {
+      existingImageKeys.add(getImageFileKey(coverImageFile));
+    }
+    const hasDuplicate = files.some((file) => {
+      const fileKey = getImageFileKey(file);
+      if (existingImageKeys.has(fileKey)) return true;
+      existingImageKeys.add(fileKey);
+      return false;
+    });
+    if (hasDuplicate) {
+      Swal.fire({
+        icon: "warning",
+        title: "Elegí fotos diferentes",
+        text: "La portada no se repite en la galería y no se pueden agregar fotos duplicadas.",
+      });
+      return;
+    }
+
+    const addedImages = files.map((file) => ({
+      id: `gallery-preview-${galleryImageSequenceRef.current++}`,
+      file,
+      previewUrl: URL.createObjectURL(file),
+    }));
+    addedImages.forEach((image) =>
+      galleryPreviewUrlsRef.current.add(image.previewUrl)
+    );
+    setGalleryImageFiles((currentImages) => [...currentImages, ...addedImages]);
+  }
+
+  function removeGalleryImage(imageId) {
+    const image = galleryImageFiles.find((item) => item.id === imageId);
+    if (!image) return;
+
+    URL.revokeObjectURL(image.previewUrl);
+    galleryPreviewUrlsRef.current.delete(image.previewUrl);
+    setGalleryImageFiles((currentImages) =>
+      currentImages.filter((item) => item.id !== imageId)
+    );
+  }
+
+  function selectModelCover() {
+    if (coverPreviewUrlRef.current) {
+      URL.revokeObjectURL(coverPreviewUrlRef.current);
+      coverPreviewUrlRef.current = "";
+    }
+    setCoverSource("model");
+    setCoverImageFile(null);
+    setCoverPreviewUrl("");
+  }
 
   async function handleSubmit(e) {
     e.preventDefault();
+
+    if (coverSource === "personal" && !coverImageFile) {
+      Swal.fire({
+        icon: "warning",
+        title: "Elegí una foto para la portada",
+        text: "Subí una imagen o seleccioná la portada del modelo.",
+      });
+      return;
+    }
 
     if (!title.trim() || !eventDate || !hostName.trim() || !hostWhatsapp.trim()) {
       Swal.fire({
@@ -76,11 +226,6 @@ export default function RequestForm() {
     }
 
     const generatedSlug = generateSlugFromTitle(title);
-
-    const galleryImages = photosFolderOrUrls
-      .split("\n")
-      .map((line) => line.trim())
-      .filter((line) => isDirectImageUrl(line));
 
     const locations = {};
     if (ceremonyPlace.trim()) {
@@ -113,14 +258,12 @@ export default function RequestForm() {
         eventDate: new Date(eventDate).toISOString(),
         dressCode: dressCode.trim() || "Elegante",
         welcomeMessage: welcomeMessage.trim(),
-        musicUrl: /^https?:\/\/.*\.mp3(\?.*)?$/i.test(musicReference.trim())
-          ? musicReference.trim()
-          : "",
-        galleryImages,
+        musicUrl: hasDirectMp3 ? trimmedMusicReference : "",
+        coverImage: coverSource === "model" ? selectedModel.coverImage : "",
+        galleryImages: [],
       },
       productionNotes: {
         musicReference: musicReference.trim(),
-        photosReference: photosFolderOrUrls.trim(),
       },
       locations,
       giftRegistry: {
@@ -132,7 +275,10 @@ export default function RequestForm() {
 
     setSubmitting(true);
     try {
-      const res = await createInvitation(payload);
+      const res = await createInvitation(payload, {
+        coverImage: coverSource === "personal" ? coverImageFile : null,
+        galleryImages: galleryImageFiles.map((image) => image.file),
+      });
       const inv = res.invitation || res;
       setCreatedOrder(inv);
 
@@ -154,7 +300,14 @@ export default function RequestForm() {
 
   const extraReferences = [
     musicReference.trim() ? `• Música: ${musicReference.trim()}` : "",
-    photosFolderOrUrls.trim() ? `• Fotos/Drive: ${photosFolderOrUrls.trim()}` : "",
+    `• Portada: ${
+      coverSource === "personal" ? "foto propia seleccionada" : "del modelo"
+    }`,
+    galleryImageFiles.length
+      ? `• Galería: ${galleryImageFiles.length} foto${
+          galleryImageFiles.length === 1 ? "" : "s"
+        } seleccionada${galleryImageFiles.length === 1 ? "" : "s"}`
+      : "",
   ]
     .filter(Boolean)
     .join("\n");
@@ -167,7 +320,9 @@ export default function RequestForm() {
       }\nQuedo a la espera del demo para revisarlo.`
     : `¡Hola! Quiero pedir el modelo *${selectedModel.name}* (${templateId}).\n• Evento: ${
         title || "A definir"
-      }\n• Fecha: ${eventDate || "A definir"}\n• Mi nombre: ${hostName || ""}`;
+      }\n• Fecha: ${eventDate || "A definir"}\n• Mi nombre: ${hostName || ""}${
+        extraReferences ? `\n${extraReferences}` : ""
+      }`;
 
   return (
     <div className="app-surface">
@@ -176,18 +331,6 @@ export default function RequestForm() {
           <Link className="navbar-brand fw-bold" to="/">
             ← Volver al catálogo
           </Link>
-          <a
-            href={buildWhatsAppOrderUrl({
-              modelName: selectedModel.name,
-              categoryLabel: selectedModel.categoryLabel,
-              customMessage: whatsappSummaryText,
-            })}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn btn-success btn-sm"
-          >
-            Pedir directo por WhatsApp
-          </a>
         </div>
       </nav>
 
@@ -199,11 +342,10 @@ export default function RequestForm() {
             </span>
             <h1 className="h3 mb-2">¡Recibimos los datos de tu invitación!</h1>
             <p className="text-muted mb-3">
-              Armamos tu borrador preliminar con el código{" "}
-              <strong>{createdOrder.slug}</strong>. Es un adelanto inicial con tus
-              datos básicos: <strong>la música, las fotos y el formulario para
-              confirmar asistencia</strong> se terminan de incorporar al armar el
-              demo y se habilitan al activar la invitación.
+              Tu borrador preliminar <strong>{createdOrder.slug}</strong> muestra
+              tus datos, la portada elegida y las fotos adjuntas. La música se
+              reproduce si ingresaste un enlace directo a un MP3. La confirmación
+              de asistencia se habilita al activar la invitación.
             </p>
             <p className="text-muted small mb-4">
               Avisanos por WhatsApp para coordinar los últimos detalles y pasarte el
@@ -225,9 +367,11 @@ export default function RequestForm() {
               </a>
               <Link
                 to={`/${createdOrder.slug}`}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="btn btn-outline-dark px-4"
               >
-                Ver borrador preliminar
+                Ver mi borrador ↗
               </Link>
             </div>
           </div>
@@ -251,9 +395,14 @@ export default function RequestForm() {
                 rel="noopener noreferrer"
                 className="btn btn-outline-success btn-sm"
               >
-                Prefiero enviarlo por WhatsApp
+                Continuar por WhatsApp
               </a>
             </div>
+            <p className="text-muted small mb-3">
+              Se abrirá un mensaje con los datos escritos; esta opción no registra
+              la solicitud ni adjunta las fotos. Si seguís por WhatsApp, tendrás
+              que enviar las imágenes en ese chat.
+            </p>
 
             <div
               className="p-3 rounded border mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3"
@@ -281,8 +430,12 @@ export default function RequestForm() {
                   isDarkPreview ? "btn-outline-light" : "btn-outline-dark"
                 }`}
               >
-                Ver demo en nueva pestaña ↗
+                Ver ejemplo del modelo ↗
               </Link>
+              <p className="text-muted small mb-0 w-100">
+                Es un demo genérico. Tus datos no se envían a esa pestaña y
+                permanecen en este formulario.
+              </p>
             </div>
 
             <form onSubmit={handleSubmit}>
@@ -410,29 +563,159 @@ export default function RequestForm() {
               </div>
 
               <div className="row g-3 mb-3">
+                <div className="col-12">
+                  <h2 className="h6 mb-0">Fotos y música para la vista previa</h2>
+                </div>
                 <div className="col-md-6">
                   <label className="form-label">
-                    Música de fondo (nombre o link)
+                    Música (opcional)
                   </label>
                   <input
                     type="text"
                     className="form-control"
-                    placeholder="Ej. Perfect - Ed Sheeran o link de YouTube"
+                    placeholder="URL pública directa a un archivo .mp3"
                     value={musicReference}
                     onChange={(e) => setMusicReference(e.target.value)}
                   />
+                  {trimmedMusicReference &&
+                    (hasDirectMp3 ? (
+                      <div className="form-text text-success" aria-live="polite">
+                        El MP3 se podrá reproducir desde el borrador al pulsar
+                        Play.
+                      </div>
+                    ) : (
+                      <div className="form-text text-warning-emphasis" aria-live="polite">
+                        Este dato quedará como referencia para el armado; solo
+                        los enlaces directos a archivos MP3 aparecen en el
+                        borrador. Los enlaces de YouTube no se reproducen aquí.
+                      </div>
+                    ))}
                 </div>
                 <div className="col-md-6">
-                  <label className="form-label">
-                    Fotos (link de Google Drive o URLs)
-                  </label>
-                  <textarea
-                    rows="2"
-                    className="form-control"
-                    placeholder="Pegá el link de tu carpeta de Drive o links de fotos"
-                    value={photosFolderOrUrls}
-                    onChange={(e) => setPhotosFolderOrUrls(e.target.value)}
-                  />
+                  <div className="border rounded p-3 h-100">
+                    <h3 className="h6 mb-2">
+                      Foto de portada
+                    </h3>
+                    <p className="form-text">
+                      Elegí una foto propia o conservá la portada del modelo.
+                    </p>
+                    <div className="form-check">
+                      <input
+                        id="cover-source-model"
+                        className="form-check-input"
+                        type="radio"
+                        name="coverSource"
+                        checked={coverSource === "model"}
+                        onChange={selectModelCover}
+                        disabled={submitting}
+                      />
+                      <label
+                        className="form-check-label"
+                        htmlFor="cover-source-model"
+                      >
+                        Usar portada de {selectedModel.name}
+                      </label>
+                    </div>
+                    <div className="form-check mb-2">
+                      <input
+                        id="cover-source-personal"
+                        className="form-check-input"
+                        type="radio"
+                        name="coverSource"
+                        checked={coverSource === "personal"}
+                        onChange={() => setCoverSource("personal")}
+                        disabled={submitting}
+                      />
+                      <label
+                        className="form-check-label"
+                        htmlFor="cover-source-personal"
+                      >
+                        Elegir una foto propia
+                      </label>
+                    </div>
+                    {coverSource === "personal" && (
+                      <input
+                        type="file"
+                        className="form-control form-control-sm"
+                        accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                        onChange={handleCoverFileChange}
+                        disabled={submitting}
+                        aria-label="Adjuntar foto de portada"
+                      />
+                    )}
+                    {coverSource === "personal" && !coverImageFile && (
+                      <div className="form-text text-warning-emphasis">
+                        Seleccioná una imagen para usarla como portada.
+                      </div>
+                    )}
+                    {activeCoverPreview && (
+                      <div className="ratio ratio-16x9 mt-3 overflow-hidden rounded bg-light">
+                        <img
+                          src={activeCoverPreview}
+                          alt={
+                            coverSource === "personal"
+                              ? "Vista previa de la portada elegida"
+                              : `Portada del modelo ${selectedModel.name}`
+                          }
+                          className="w-100 h-100 object-fit-cover"
+                        />
+                      </div>
+                    )}
+                    <div className="form-text">
+                      JPG, PNG o WebP; máximo 5 MB. La imagen se optimiza a WebP
+                      y se eliminan sus metadatos. La vista previa del encuadre
+                      es aproximada.
+                    </div>
+                  </div>
+                </div>
+                <div className="col-12">
+                  <div className="border rounded p-3">
+                    <label htmlFor="gallery-image-files" className="form-label fw-semibold">
+                      Fotos de galería (opcional, hasta 3)
+                    </label>
+                    <input
+                      id="gallery-image-files"
+                      type="file"
+                      className="form-control"
+                      accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                      multiple
+                      onChange={handleGalleryFilesChange}
+                      disabled={
+                        submitting ||
+                        galleryImageFiles.length >= MAX_GALLERY_IMAGES
+                      }
+                    />
+                    <div className="form-text">
+                      Adjuntá hasta tres imágenes adicionales. No es necesario
+                      completar todos los espacios. Elegí fotos distintas de la
+                      portada. JPG, PNG o WebP; máximo 5 MB por foto. Se
+                      optimizan a WebP y se eliminan sus metadatos.
+                    </div>
+                    {galleryImageFiles.length > 0 && (
+                      <div className="row g-2 mt-1">
+                        {galleryImageFiles.map((image, index) => (
+                          <div className="col-4 col-md-3" key={image.id}>
+                            <div className="ratio ratio-1x1 position-relative">
+                              <img
+                                src={image.previewUrl}
+                                alt={`Vista previa de foto ${index + 1} de galería`}
+                                className="w-100 h-100 object-fit-cover rounded"
+                              />
+                              <button
+                                type="button"
+                                className="btn btn-light btn-sm position-absolute top-0 end-0 m-1"
+                                onClick={() => removeGalleryImage(image.id)}
+                                disabled={submitting}
+                                aria-label={`Quitar foto ${index + 1} de galería`}
+                              >
+                                ×
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
 

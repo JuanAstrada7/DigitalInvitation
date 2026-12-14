@@ -9,7 +9,7 @@ import LocationMap from "../components/LocationMap";
 import { CopyIcon } from "../components/ActionIcons";
 import { getTemplateConfig } from "../data/templateThemes";
 import { CATALOG_MODELS } from "../data/catalogModels";
-import { getInvitationBySlug } from "../services/api";
+import { getInvitationBySlug, getPublicAssetUrl } from "../services/api";
 
 function GiftRegistrySection({ giftRegistry, theme }) {
   if (!giftRegistry || !giftRegistry.enabled) return null;
@@ -267,16 +267,32 @@ export default function InvitationView() {
     ? CATALOG_MODELS.find((m) => m.demoSlug === invitation.slug)
     : null;
 
-  const firstGalleryUrl = Array.isArray(eventData.galleryImages)
+  const firstGalleryValue = Array.isArray(eventData.galleryImages)
     ? typeof eventData.galleryImages[0] === "string"
       ? eventData.galleryImages[0]
       : eventData.galleryImages[0]?.url || ""
     : "";
+  const firstGalleryUrl = getPublicAssetUrl(firstGalleryValue);
 
   const resolvedCoverUrl =
-    (eventData.coverImage || "").trim() ||
+    getPublicAssetUrl(eventData.coverImage) ||
     firstGalleryUrl.trim() ||
     (demoCatalogMatch?.coverImage || "").trim();
+  const galleryImages = Array.isArray(eventData.galleryImages)
+    ? eventData.galleryImages.map((image) =>
+        typeof image === "string"
+          ? getPublicAssetUrl(image)
+          : image && typeof image === "object"
+          ? { ...image, url: getPublicAssetUrl(image.url) }
+          : image
+      )
+    : eventData.galleryImages;
+  const galleryImagesForDisplay =
+    firstGalleryUrl.trim() &&
+    firstGalleryUrl.trim() === resolvedCoverUrl.trim() &&
+    Array.isArray(galleryImages)
+      ? galleryImages.slice(1)
+      : galleryImages;
 
   const hostsText = Array.isArray(eventData.hosts)
     ? eventData.hosts.join(" & ")
@@ -448,7 +464,7 @@ export default function InvitationView() {
                 <MusicPlayer musicUrl={eventData.musicUrl} theme={theme} />
               )}
               <Countdown eventDate={eventData.eventDate} theme={theme} />
-              <Gallery images={eventData.galleryImages} theme={theme} />
+              <Gallery images={galleryImagesForDisplay} theme={theme} />
               <LocationMap
                 locations={invitation.locations}
                 theme={theme}

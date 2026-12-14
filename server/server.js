@@ -4,14 +4,15 @@ import dotenv from 'dotenv';
 import { connectDB } from './config/db.js';
 import invitationRoutes from './routes/invitationRoutes.js';
 import guestRoutes from './routes/guestRoutes.js';
+import imageRoutes from './routes/imageRoutes.js';
 
 dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 4000;
 
-// Conectar a la base de datos
-connectDB();
+// Conectar a la base de datos antes de aceptar solicitudes
+await connectDB();
 
 // Middlewares
 app.use(
@@ -30,6 +31,7 @@ app.get('/api/health', (req, res) => {
 
 app.use('/api/invitations', invitationRoutes);
 app.use('/api/guests', guestRoutes);
+app.use('/api/images', imageRoutes);
 
 // Manejo centralizado de errores
 app.use((err, req, res, next) => {

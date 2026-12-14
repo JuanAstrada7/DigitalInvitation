@@ -21,6 +21,8 @@ async function request(path, options = {}) {
   const { headers, requiresAuth = false, hostToken = "", ...restOptions } = options;
   const authHeaders = {};
   const token = (hostToken || getAdminToken()).trim();
+  const isFormData =
+    typeof FormData !== "undefined" && restOptions.body instanceof FormData;
 
   if (requiresAuth && token) {
     authHeaders.Authorization = `Bearer ${token}`;
@@ -30,7 +32,9 @@ async function request(path, options = {}) {
   const res = await fetch(`${API_URL}${path}`, {
     ...restOptions,
     headers: {
-      ...(restOptions.body != null ? { "Content-Type": "application/json" } : {}),
+      ...(restOptions.body != null && !isFormData
+        ? { "Content-Type": "application/json" }
+        : {}),
       ...authHeaders,
       ...headers,
     },
@@ -63,11 +67,37 @@ export function getInvitationBySlug(slug) {
 }
 
 // Público: crea la invitación como borrador ('draft') antes de pagar
-export function createInvitation(payload) {
+export function createInvitation(payload, images = null) {
+  const galleryFiles = images?.galleryImages || [];
+  if (images?.coverImage || galleryFiles.length > 0) {
+    const body = new FormData();
+    body.append("payload", JSON.stringify(payload));
+    if (images.coverImage) {
+      body.append("coverImage", images.coverImage, images.coverImage.name);
+    }
+    galleryFiles.forEach((file) => {
+      body.append("galleryImages", file, file.name);
+    });
+
+    return request("/api/invitations", {
+      method: "POST",
+      body,
+    });
+  }
+
   return request("/api/invitations", {
     method: "POST",
     body: JSON.stringify(payload),
   });
+}
+
+export function getPublicAssetUrl(url) {
+  const cleanUrl = String(url || "").trim();
+  if (!cleanUrl.startsWith("/api/images/")) {
+    return cleanUrl;
+  }
+
+  return `${API_URL.replace(/\/+$/, "")}${cleanUrl}`;
 }
 
 // Activa una invitación tras confirmar el pago (requiere ADMIN_TOKEN)
