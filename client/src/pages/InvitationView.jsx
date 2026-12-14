@@ -132,9 +132,72 @@ function HeroCoverBanner({
   );
 }
 
+function DemoEnvelope({ title, hostsText, formattedDate, onOpened }) {
+  const [isOpening, setIsOpening] = useState(false);
+
+  const handleAnimationEnd = (event) => {
+    if (event.target === event.currentTarget) {
+      onOpened();
+    }
+  };
+
+  return (
+    <section
+      className="demo-envelope-stage"
+      aria-labelledby="demo-envelope-heading"
+    >
+      <div className="demo-envelope-stage__intro">
+        <p className="demo-envelope-stage__eyebrow mb-2">
+          UNA INVITACIÓN ESPECIAL
+        </p>
+        <h1 id="demo-envelope-heading" className="h3 mb-2">
+          Tenés una invitación
+        </h1>
+        <p className="text-muted mb-0">Abrí el sobre para descubrirla.</p>
+      </div>
+
+      <div
+        className={`demo-envelope${isOpening ? " demo-envelope--opening" : ""}`}
+        onAnimationEnd={handleAnimationEnd}
+      >
+        <div className="demo-envelope__letter" aria-hidden="true">
+          <span className="demo-envelope__letter-label">INVITACIÓN</span>
+          <strong>{title || "Una celebración especial"}</strong>
+          {hostsText && <span>{hostsText}</span>}
+          {formattedDate && <span>{formattedDate}</span>}
+        </div>
+        <div className="demo-envelope__flap" aria-hidden="true" />
+        <div className="demo-envelope__front" aria-hidden="true" />
+        <div className="demo-envelope__seal" aria-hidden="true">
+          ✦
+        </div>
+        <div className="demo-envelope__front-copy">
+          <span className="demo-envelope__letter-label">PARA CELEBRAR</span>
+          <h2>{title || "Una celebración especial"}</h2>
+          {formattedDate && <span>{formattedDate}</span>}
+        </div>
+      </div>
+
+      <button
+        type="button"
+        className="btn btn-warning btn-lg demo-envelope-stage__button"
+        onClick={() => setIsOpening(true)}
+        disabled={isOpening}
+        aria-busy={isOpening}
+      >
+        {isOpening ? "Abriendo..." : "Abrir invitación"}
+        <span aria-hidden="true" className="ms-2">
+          →
+        </span>
+      </button>
+    </section>
+  );
+}
+
 export default function InvitationView() {
   const { slug } = useParams();
   const [invitation, setInvitation] = useState(null);
+  const [openedDemoSlug, setOpenedDemoSlug] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -193,6 +256,7 @@ export default function InvitationView() {
   const isDraft = invitation?.status === "draft";
   const isActive = invitation?.status === "active";
   const isDemo = Boolean(invitation?.slug?.startsWith("demo-"));
+  const isDemoOpened = openedDemoSlug === invitation?.slug;
   const templateName = invitation?.templateId || theme.label;
   const eventTypeParam = eventData.eventType || "wedding";
   const requestUrl = `/solicitar?modelo=${encodeURIComponent(
@@ -261,7 +325,13 @@ export default function InvitationView() {
         </div>
       )}
 
-      <main className={isDemo ? "invitation-demo-main" : "container py-5"}>
+      <main
+        className={
+          isDemo
+            ? `invitation-demo-main${isDemoOpened ? "" : " invitation-demo-main--closed"}`
+            : "container py-5"
+        }
+      >
         {isDraft && (
           <div className="alert alert-warning border-warning mb-4" role="alert">
             <strong>Vista previa en borrador:</strong> esta invitación aún no
@@ -270,123 +340,143 @@ export default function InvitationView() {
           </div>
         )}
 
-        {isDemo && (
-          <HeroCoverBanner
-            coverUrl={resolvedCoverUrl}
+        {isDemo && !isDemoOpened ? (
+          <DemoEnvelope
             title={eventData.title}
             hostsText={distinctHostsText}
             formattedDate={formattedDate}
-            immersive
+            onOpened={() => setOpenedDemoSlug(invitation.slug)}
           />
-        )}
-
-        <div
-          id={isDemo ? "invitation-content" : undefined}
-          className={
-            isDemo ? "container invitation-demo-content py-4 py-lg-5" : ""
-          }
-        >
-          {isDemo && <MusicPlayer musicUrl={eventData.musicUrl} theme={theme} />}
-
-          {isDemo ? (
-            <section
-              id="invitation-details"
-              className={`${theme.cardClass} mt-4 invitation-section invitation-section--details`}
-            >
-              <h2 className="h5 mb-3">Detalles del evento</h2>
-              {eventData.welcomeMessage && (
-                <p className={mutedClass}>{eventData.welcomeMessage}</p>
-              )}
-              <div className="row g-3">
-                <div className="col-sm-6">
-                  <div className="small text-uppercase fw-semibold mb-1">
-                    Fecha
-                  </div>
-                  <div>{formattedDate || "Por confirmar"}</div>
-                </div>
-                <div className="col-sm-6">
-                  <div className="small text-uppercase fw-semibold mb-1">
-                    Dress Code
-                  </div>
-                  <div>{eventData.dressCode || "Elegante"}</div>
-                </div>
-              </div>
-            </section>
-          ) : (
-            <div className={theme.cardClass}>
-              <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                <span className={`${mutedClass} small`}>
-                  Slug: {invitation.slug}
-                </span>
-                <div className="d-flex flex-wrap align-items-center gap-2">
-                  <span className={theme.badgeClass}>
-                    Plantilla: {templateName}
-                  </span>
-                  {isActive && (
-                    <button
-                      type="button"
-                      className="btn btn-success btn-sm"
-                      onClick={shareOnWhatsApp}
-                    >
-                      Compartir por WhatsApp
-                    </button>
-                  )}
-                </div>
-              </div>
-
+        ) : (
+          <>
+            {isDemo && (
               <HeroCoverBanner
                 coverUrl={resolvedCoverUrl}
                 title={eventData.title}
                 hostsText={distinctHostsText}
                 formattedDate={formattedDate}
+                immersive
+              />
+            )}
+
+            <div
+              id={isDemo ? "invitation-content" : undefined}
+              className={
+                isDemo ? "container invitation-demo-content py-4 py-lg-5" : ""
+              }
+            >
+              {isDemo && (
+                <MusicPlayer musicUrl={eventData.musicUrl} theme={theme} />
+              )}
+
+              {isDemo ? (
+                <section
+                  id="invitation-details"
+                  className={`${theme.cardClass} mt-4 invitation-section invitation-section--details`}
+                >
+                  <h2 className="h5 mb-3">Detalles del evento</h2>
+                  {eventData.welcomeMessage && (
+                    <p className={mutedClass}>{eventData.welcomeMessage}</p>
+                  )}
+                  <div className="row g-3">
+                    <div className="col-sm-6">
+                      <div className="small text-uppercase fw-semibold mb-1">
+                        Fecha
+                      </div>
+                      <div>{formattedDate || "Por confirmar"}</div>
+                    </div>
+                    <div className="col-sm-6">
+                      <div className="small text-uppercase fw-semibold mb-1">
+                        Dress Code
+                      </div>
+                      <div>{eventData.dressCode || "Elegante"}</div>
+                    </div>
+                  </div>
+                </section>
+              ) : (
+                <div className={theme.cardClass}>
+                  <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <span className={`${mutedClass} small`}>
+                      Slug: {invitation.slug}
+                    </span>
+                    <div className="d-flex flex-wrap align-items-center gap-2">
+                      <span className={theme.badgeClass}>
+                        Plantilla: {templateName}
+                      </span>
+                      {isActive && (
+                        <button
+                          type="button"
+                          className="btn btn-success btn-sm"
+                          onClick={shareOnWhatsApp}
+                        >
+                          Compartir por WhatsApp
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <HeroCoverBanner
+                    coverUrl={resolvedCoverUrl}
+                    title={eventData.title}
+                    hostsText={distinctHostsText}
+                    formattedDate={formattedDate}
+                  />
+
+                  <h1 className="mt-2">{eventData.title}</h1>
+                  {distinctHostsText && (
+                    <p className="lead">{distinctHostsText}</p>
+                  )}
+                  {eventData.welcomeMessage && (
+                    <p className={mutedClass}>{eventData.welcomeMessage}</p>
+                  )}
+                  <p className="mb-1">
+                    <strong>Fecha:</strong>{" "}
+                    {eventData.eventDate
+                      ? new Date(eventData.eventDate).toLocaleDateString(
+                          "es-AR"
+                        )
+                      : "Por confirmar"}
+                  </p>
+                  <p className="mb-0">
+                    <strong>Dress Code:</strong>{" "}
+                    {eventData.dressCode || "Elegante"}
+                  </p>
+                </div>
+              )}
+
+              {!isDemo && (
+                <MusicPlayer musicUrl={eventData.musicUrl} theme={theme} />
+              )}
+              <Countdown eventDate={eventData.eventDate} theme={theme} />
+              <Gallery images={eventData.galleryImages} theme={theme} />
+              <LocationMap
+                locations={invitation.locations}
+                theme={theme}
+                eventDate={eventData.eventDate}
+                eventTitle={eventData.title}
+              />
+              <GiftRegistrySection
+                giftRegistry={invitation.giftRegistry}
+                theme={theme}
               />
 
-              <h1 className="mt-2">{eventData.title}</h1>
-              {distinctHostsText && (
-                <p className="lead">{distinctHostsText}</p>
+              {isActive ? (
+                <RsvpForm
+                  slug={invitation.slug}
+                  theme={theme}
+                  isDemo={isDemo}
+                />
+              ) : (
+                <div className={`${theme.cardClass} mt-4`}>
+                  <p className={`mb-0 ${mutedClass} small`}>
+                    El formulario para confirmar asistencia se habilita
+                    automáticamente cuando la invitación esté activa.
+                  </p>
+                </div>
               )}
-              {eventData.welcomeMessage && (
-                <p className={mutedClass}>{eventData.welcomeMessage}</p>
-              )}
-              <p className="mb-1">
-                <strong>Fecha:</strong>{" "}
-                {eventData.eventDate
-                  ? new Date(eventData.eventDate).toLocaleDateString("es-AR")
-                  : "Por confirmar"}
-              </p>
-              <p className="mb-0">
-                <strong>Dress Code:</strong> {eventData.dressCode || "Elegante"}
-              </p>
             </div>
-          )}
-
-          {!isDemo && (
-            <MusicPlayer musicUrl={eventData.musicUrl} theme={theme} />
-          )}
-          <Countdown eventDate={eventData.eventDate} theme={theme} />
-          <Gallery images={eventData.galleryImages} theme={theme} />
-          <LocationMap
-            locations={invitation.locations}
-            theme={theme}
-            eventDate={eventData.eventDate}
-            eventTitle={eventData.title}
-          />
-          <GiftRegistrySection
-            giftRegistry={invitation.giftRegistry}
-            theme={theme}
-          />
-
-          {isActive ? (
-            <RsvpForm slug={invitation.slug} theme={theme} isDemo={isDemo} />
-          ) : (
-            <div className={`${theme.cardClass} mt-4`}>
-              <p className={`mb-0 ${mutedClass} small`}>
-                El formulario para confirmar asistencia se habilita
-                automáticamente cuando la invitación esté activa.
-              </p>
-            </div>
-          )}
-        </div>
+          </>
+        )}
       </main>
     </div>
   );

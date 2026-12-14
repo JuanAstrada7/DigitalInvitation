@@ -64,7 +64,7 @@ export const CATALOG_MODELS = [
     highlight: "Pensado para celebraciones de día o jardín",
     demoSlug: "demo-botanical-boda",
     coverImage: "/assets/demos/bodas/botanical-cover.webp",
-    sampleCouple: "Lucía & Nicolás",
+    sampleCouple: "Martín & Lucas",
     accentColor: "#1f5132",
     bgPreview: "#eff5f0",
     features: [
@@ -87,7 +87,7 @@ export const CATALOG_MODELS = [
     highlight: "Dinámico, juvenil y con sugerencia musical",
     demoSlug: "demo-festive-quince",
     coverImage: "/assets/demos/quince/festive-cover.webp",
-    sampleCouple: "Mis 15 • Martina",
+    sampleCouple: "Mis 15 • Vanesa",
     accentColor: "#be185d",
     bgPreview: "#fff5f7",
     features: [
@@ -131,7 +131,7 @@ export const CATALOG_MODELS = [
     highlight: "Ideal para iglesia + festejo familiar",
     demoSlug: "demo-classic-comunion",
     coverImage: "/assets/demos/comunion/classic-cover.webp",
-    sampleCouple: "Mi Primera Comunión",
+    sampleCouple: "Mi Primera Comunión • Martina",
     accentColor: "#5c4d3c",
     bgPreview: "#f4efe6",
     features: [
