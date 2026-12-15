@@ -36,7 +36,9 @@ function isDemoInvitation(invitation) {
 // Obtener una invitación por su slug (oculta hostToken y notas internas al público)
 export const getInvitationBySlug = async (req, res) => {
   const slug = req.params.slug.toLowerCase().trim();
-  const invitation = await Invitation.findOne({ slug }).select('-hostToken -productionNotes');
+  const invitation = await Invitation.findOne({ slug }).select(
+    'slug status templateId eventData.eventType eventData.title eventData.hosts eventData.eventDate eventData.dressCode eventData.musicUrl eventData.coverImage eventData.galleryImages eventData.welcomeMessage locations giftRegistry'
+  );
 
   if (!invitation) {
     return res.status(404).json({ message: 'Invitación no encontrada' });
@@ -58,7 +60,24 @@ export const getInvitationBySlug = async (req, res) => {
     });
   }
 
-  res.json(invitation);
+  res.json({
+    slug: invitation.slug,
+    status: invitation.status,
+    templateId: invitation.templateId,
+    eventData: {
+      eventType: invitation.eventData?.eventType,
+      title: invitation.eventData?.title,
+      hosts: invitation.eventData?.hosts,
+      eventDate: invitation.eventData?.eventDate,
+      dressCode: invitation.eventData?.dressCode,
+      musicUrl: invitation.eventData?.musicUrl,
+      coverImage: invitation.eventData?.coverImage,
+      galleryImages: invitation.eventData?.galleryImages,
+      welcomeMessage: invitation.eventData?.welcomeMessage,
+    },
+    locations: invitation.locations,
+    giftRegistry: invitation.giftRegistry,
+  });
 };
 
 export const getInvitationForHost = async (req, res) => {
@@ -164,7 +183,7 @@ export const createInvitation = async (req, res) => {
     res.status(201).json({
       message: 'Borrador creado correctamente',
       invitation,
-      hostPanelUrl: `/panel/${invitation.slug}?token=${invitation.hostToken}`,
+      hostPanelUrl: `/panel/${invitation.slug}#token=${invitation.hostToken}`,
     });
   } catch (error) {
     console.error('Error al crear borrador:', error);
@@ -216,7 +235,7 @@ export const activateInvitation = async (req, res) => {
     res.json({
       message: 'Invitación activada y lista para compartir por WhatsApp',
       publicUrl: `/invitacion/${invitation.slug}`,
-      hostPanelUrl: `/panel/${invitation.slug}?token=${invitation.hostToken}`,
+      hostPanelUrl: `/panel/${invitation.slug}#token=${invitation.hostToken}`,
       invitation,
     });
   } catch (error) {

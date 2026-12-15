@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import Swal from "sweetalert2";
 import { TEMPLATE_OPTIONS } from "../data/templateThemes";
 import {
   getInvitationBySlug,
+  getInvitationForHost,
   createAdminInvitation,
   activateInvitation,
   expireInvitation,
@@ -16,6 +17,7 @@ import {
   getAdminToken,
   setAdminToken,
   clearAdminToken,
+  clearTokenFromUrl,
 } from "../services/api";
 
 const ORIGIN_LABELS = {
@@ -98,8 +100,14 @@ function buildClientWhatsAppUrl(rawPhone, text = "") {
 
 export default function Dashboard() {
   const { slug: routeSlug } = useParams();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
-  const queryToken = (searchParams.get("token") || "").trim();
+  const fragmentToken = new URLSearchParams(location.hash.slice(1)).get("token");
+  const queryToken = (
+    searchParams.get("token") ||
+    fragmentToken ||
+    ""
+  ).trim();
   const actionRef = useRef(null);
 
   const [selectedSlug, setSelectedSlug] = useState(routeSlug || "");
@@ -142,6 +150,7 @@ export default function Dashboard() {
       setAdminToken(queryToken);
       setSavedToken(queryToken);
       setAdminTokenInput(queryToken);
+      clearTokenFromUrl();
     }
   }, [queryToken]);
 
@@ -217,7 +226,9 @@ export default function Dashboard() {
     setSelectedSlug(cleanSlug);
     setLoadingInv(true);
     try {
-      const inv = await getInvitationBySlug(cleanSlug);
+      const inv = savedToken
+        ? await getInvitationForHost(cleanSlug, savedToken)
+        : await getInvitationBySlug(cleanSlug);
       setInvitation(inv);
       if (shouldScroll) {
         actionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -304,7 +315,7 @@ export default function Dashboard() {
       setSelectedSlug(createdInv.slug);
 
       const hostLink = createdInv.hostToken
-        ? `${window.location.origin}/panel/${createdInv.slug}?token=${createdInv.hostToken}`
+        ? `${window.location.origin}/panel/${createdInv.slug}#token=${encodeURIComponent(createdInv.hostToken)}`
         : `${window.location.origin}/panel/${createdInv.slug}`;
 
       Swal.fire({
@@ -582,7 +593,9 @@ export default function Dashboard() {
 
   function copyHostPanelLink(inv) {
     if (!inv?.slug) return;
-    const tokenPart = inv.hostToken ? `?token=${inv.hostToken}` : "";
+    const tokenPart = inv.hostToken
+      ? `#token=${encodeURIComponent(inv.hostToken)}`
+      : "";
     const url = `${window.location.origin}/panel/${inv.slug}${tokenPart}`;
     navigator.clipboard?.writeText(url);
     Swal.fire({
@@ -907,7 +920,7 @@ export default function Dashboard() {
                                 <Link
                                   to={`/panel/${item.slug}${
                                     item.hostToken
-                                      ? `?token=${item.hostToken}`
+                                      ? `#token=${encodeURIComponent(item.hostToken)}`
                                       : ""
                                   }`}
                                   className="btn btn-sm btn-outline-primary"

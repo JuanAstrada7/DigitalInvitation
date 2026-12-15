@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import Swal from "sweetalert2";
 import {
   getInvitationBySlug,
@@ -9,6 +9,7 @@ import {
   updateGuestPayment,
   getGuestsExportUrl,
   getAdminToken,
+  clearTokenFromUrl,
 } from "../services/api";
 
 const PAYMENT_STATUS_OPTIONS = [
@@ -189,8 +190,14 @@ function GuestPaymentRow({ guest, slug, token, onSaved }) {
 
 export default function HostPanel() {
   const { slug } = useParams();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
-  const queryToken = (searchParams.get("token") || "").trim();
+  const fragmentToken = new URLSearchParams(location.hash.slice(1)).get("token");
+  const queryToken = (
+    searchParams.get("token") ||
+    fragmentToken ||
+    ""
+  ).trim();
 
   const resolveInitialToken = () =>
     queryToken || getStoredHostToken(slug) || getAdminToken();
@@ -295,6 +302,7 @@ export default function HostPanel() {
     const activeToken = queryToken || getStoredHostToken(slug) || getAdminToken();
     if (queryToken) {
       setStoredHostToken(slug, queryToken);
+      clearTokenFromUrl();
     }
     setSavedToken(activeToken);
     setTokenInput(activeToken);
@@ -406,7 +414,7 @@ export default function HostPanel() {
     if (!slug || !savedToken) return;
     setExportingCsv(true);
     try {
-      const url = getGuestsExportUrl(slug, savedToken);
+      const url = getGuestsExportUrl(slug);
       const res = await fetch(url, {
         headers: {
           Authorization: `Bearer ${savedToken}`,

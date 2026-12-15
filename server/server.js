@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
+import mongoose from 'mongoose';
 import { connectDB } from './config/db.js';
 import invitationRoutes from './routes/invitationRoutes.js';
 import guestRoutes from './routes/guestRoutes.js';
@@ -10,6 +11,14 @@ dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 4000;
+
+if (process.env.TRUST_PROXY_HOPS) {
+  const trustProxyHops = Number(process.env.TRUST_PROXY_HOPS);
+  if (!Number.isInteger(trustProxyHops) || trustProxyHops < 0) {
+    throw new Error('TRUST_PROXY_HOPS debe ser un entero no negativo');
+  }
+  app.set('trust proxy', trustProxyHops);
+}
 
 // Conectar a la base de datos antes de aceptar solicitudes
 await connectDB();
@@ -21,11 +30,15 @@ app.use(
     credentials: true,
   })
 );
-app.use(express.json());
+app.use(express.json({ limit: '100kb' }));
 
 // Ruta de prueba / healthcheck
 app.get('/api/health', (req, res) => {
-  res.json({ ok: true, service: 'invitaciones-digitales-api' });
+  const databaseReady = mongoose.connection.readyState === 1;
+  res.status(databaseReady ? 200 : 503).json({
+    ok: databaseReady,
+    service: 'invitaciones-digitales-api',
+  });
 });
 
 
@@ -36,8 +49,15 @@ app.use('/api/images', imageRoutes);
 // Manejo centralizado de errores
 app.use((err, req, res, next) => {
   console.error(err.stack);
-  res.status(err.status || 500).json({
-    message: err.message || 'Error interno del servidor',
+  const status =
+    Number.isInteger(err.status) && err.status >= 400 && err.status < 500
+      ? err.status
+      : 500;
+  res.status(status).json({
+    message:
+      status === 500
+        ? 'Error interno del servidor'
+        : err.message || 'Solicitud no válida',
   });
 });
 

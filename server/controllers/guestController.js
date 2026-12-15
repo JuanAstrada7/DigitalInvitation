@@ -14,9 +14,45 @@ export const createGuestRsvp = async (req, res) => {
     const { slug, fullName, attending, companions, dietaryRestrictions, songRequest, message } =
       req.body;
 
-    if (!slug || !fullName || typeof attending !== 'boolean') {
+    if (
+      typeof slug !== 'string' ||
+      typeof fullName !== 'string' ||
+      !fullName.trim() ||
+      fullName.trim().length > 120 ||
+      typeof attending !== 'boolean'
+    ) {
       return res.status(400).json({
-        message: 'Faltan datos obligatorios: slug, fullName y attending (booleano)',
+        message:
+          'Completá un nombre de hasta 120 caracteres y seleccioná si asistirás.',
+      });
+    }
+
+    const textFields = [
+      ['dietaryRestrictions', dietaryRestrictions, 500],
+      ['songRequest', songRequest, 200],
+      ['message', message, 1000],
+    ];
+    if (
+      textFields.some(
+        ([, value, maxLength]) =>
+          value != null &&
+          (typeof value !== 'string' || value.trim().length > maxLength)
+      )
+    ) {
+      return res.status(400).json({
+        message: 'Revisá la longitud y el formato de los campos opcionales.',
+      });
+    }
+
+    const companionCount = Number(companions ?? 0);
+    if (
+      attending &&
+      (!Number.isInteger(companionCount) ||
+        companionCount < 0 ||
+        companionCount > 9)
+    ) {
+      return res.status(400).json({
+        message: 'La confirmación admite hasta 10 personas en total.',
       });
     }
 
@@ -53,7 +89,7 @@ export const createGuestRsvp = async (req, res) => {
       invitationId: invitation._id,
       fullName: fullName.trim(),
       attending,
-      companions: attending ? Math.max(0, Number(companions) || 0) : 0,
+      companions: attending ? companionCount : 0,
       dietaryRestrictions: dietaryRestrictions?.trim() || '',
       songRequest: songRequest?.trim() || '',
       message: message?.trim() || '',
@@ -175,7 +211,13 @@ export const exportGuestsCsv = async (req, res) => {
 
     const guests = await Guest.find({ invitationId: invitation._id }).sort({ fullName: 1 });
 
-    const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+    const escapeCsv = (val) => {
+      const value = String(val ?? '');
+      const safeValue = /^[\t\r\n ]*[=+\-@]/.test(value)
+        ? `'${value}`
+        : value;
+      return `"${safeValue.replace(/"/g, '""')}"`;
+    };
 
     const headers = [
       'Nombre y Apellido',

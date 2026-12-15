@@ -17,6 +17,23 @@ export function clearAdminToken() {
   sessionStorage.removeItem(TOKEN_STORAGE_KEY);
 }
 
+export function clearTokenFromUrl() {
+  const url = new URL(window.location.href);
+  url.searchParams.delete("token");
+
+  const hashParams = new URLSearchParams(url.hash.slice(1));
+  if (hashParams.has("token")) {
+    hashParams.delete("token");
+    url.hash = hashParams.toString();
+  }
+
+  window.history.replaceState(
+    window.history.state,
+    "",
+    `${url.pathname}${url.search}${url.hash}`
+  );
+}
+
 async function request(path, options = {}) {
   const { headers, requiresAuth = false, hostToken = "", ...restOptions } = options;
   const authHeaders = {};
@@ -211,8 +228,7 @@ export function createGuestRsvp(payload) {
 export function getGuestsBySlug(slug, token = "") {
   const cleanSlug = String(slug || "").trim().toLowerCase();
   const activeToken = (token || getAdminToken()).trim();
-  const query = activeToken ? `?token=${encodeURIComponent(activeToken)}` : "";
-  return request(`/api/guests/${encodeURIComponent(cleanSlug)}${query}`, {
+  return request(`/api/guests/${encodeURIComponent(cleanSlug)}`, {
     requiresAuth: true,
     hostToken: activeToken,
   });
@@ -233,11 +249,9 @@ export function updateGuestPayment(slug, guestId, paymentPayload, token = "") {
 }
 
 // URL directa para descargar CSV compatible con Excel
-export function getGuestsExportUrl(slug, token = "") {
+export function getGuestsExportUrl(slug) {
   const cleanSlug = String(slug || "").trim().toLowerCase();
-  const activeToken = (token || getAdminToken()).trim();
-  const query = activeToken ? `?token=${encodeURIComponent(activeToken)}` : "";
-  return `${API_URL}/api/guests/${encodeURIComponent(cleanSlug)}/export${query}`;
+  return `${API_URL}/api/guests/${encodeURIComponent(cleanSlug)}/export`;
 }
 
 export { API_URL };

@@ -14,7 +14,10 @@ import {
   updateOrderStatus,
   updateInvitation,
 } from '../controllers/invitationController.js';
-import { createGuestRsvp } from '../controllers/guestController.js';
+import {
+  createGuestRsvp,
+  exportGuestsCsv,
+} from '../controllers/guestController.js';
 
 function createResponse() {
   return {
@@ -225,6 +228,77 @@ test('archived invitations are no longer available publicly', async () => {
 
     assert.equal(response.statusCode, 410);
     assert.equal(response.body.status, 'archived');
+  } finally {
+    Invitation.findOne = originalFindOne;
+  }
+});
+
+test('public invitation responses expose only fields needed by the invitation page', async () => {
+  const originalFindOne = Invitation.findOne;
+  const invitation = {
+    slug: 'public-event',
+    status: 'active',
+    templateId: 'Vintage',
+    origin: 'web-request',
+    orderStatus: 'completed',
+    isPaid: true,
+    hostContact: {
+      name: 'Private Host',
+      whatsapp: '123456789',
+      email: 'host@example.com',
+    },
+    hostToken: 'secret-token',
+    productionNotes: { musicReference: 'private note' },
+    eventData: {
+      eventType: 'wedding',
+      title: 'Public event',
+      hosts: ['Host One'],
+      eventDate: '2027-01-01T00:00:00.000Z',
+      dressCode: 'Formal',
+      musicUrl: 'https://example.com/song.mp3',
+      coverImage: '/api/images/cover',
+      galleryImages: ['/api/images/gallery'],
+      welcomeMessage: 'Welcome',
+      cardPrice: 100,
+    },
+    locations: { ceremony: { address: 'Public address' } },
+    giftRegistry: { enabled: true, alias: 'public-alias' },
+  };
+  let selectedFields;
+  Invitation.findOne = () => ({
+    select: async (fields) => {
+      selectedFields = fields;
+      return invitation;
+    },
+  });
+
+  try {
+    const response = createResponse();
+    await getInvitationBySlug(
+      { params: { slug: 'public-event' } },
+      response
+    );
+
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(response.body, {
+      slug: 'public-event',
+      status: 'active',
+      templateId: 'Vintage',
+      eventData: {
+        eventType: 'wedding',
+        title: 'Public event',
+        hosts: ['Host One'],
+        eventDate: '2027-01-01T00:00:00.000Z',
+        dressCode: 'Formal',
+        musicUrl: 'https://example.com/song.mp3',
+        coverImage: '/api/images/cover',
+        galleryImages: ['/api/images/gallery'],
+        welcomeMessage: 'Welcome',
+      },
+      locations: { ceremony: { address: 'Public address' } },
+      giftRegistry: { enabled: true, alias: 'public-alias' },
+    });
+    assert.doesNotMatch(selectedFields, /hostContact|hostToken|orderStatus|isPaid|productionNotes|cardPrice/);
   } finally {
     Invitation.findOne = originalFindOne;
   }
@@ -506,5 +580,107 @@ test('finalized invitations reject new RSVPs with a clear message', async () => 
   } finally {
     Invitation.findOne = originalFindOne;
     Guest.create = originalGuestCreate;
+  }
+});
+
+test('public RSVP validation rejects invalid types and attendee counts', async (t) => {
+  const originalFindOne = Invitation.findOne;
+  const originalGuestCreate = Guest.create;
+  Invitation.findOne = async () => ({
+    _id: 'active-id',
+    slug: 'active-event',
+    status: 'active',
+  });
+  Guest.create = async () => {
+    throw new Error('Invalid RSVP should be rejected before persistence');
+  };
+
+  try {
+    await t.test('rejects attendee counts above the form limit', async () => {
+      const response = createResponse();
+      await createGuestRsvp(
+        {
+          body: {
+            slug: 'active-event',
+            fullName: 'Guest',
+            attending: true,
+            companions: 10,
+          },
+        },
+        response
+      );
+
+      assert.equal(response.statusCode, 400);
+      assert.match(response.body.message, /hasta 10 personas/);
+    });
+
+    await t.test('rejects non-string optional text', async () => {
+      const response = createResponse();
+      await createGuestRsvp(
+        {
+          body: {
+            slug: 'active-event',
+            fullName: 'Guest',
+            attending: true,
+            dietaryRestrictions: { unexpected: true },
+          },
+        },
+        response
+      );
+
+      assert.equal(response.statusCode, 400);
+      assert.match(response.body.message, /campos opcionales/);
+    });
+  } finally {
+    Invitation.findOne = originalFindOne;
+    Guest.create = originalGuestCreate;
+  }
+});
+
+test('CSV exports neutralize formula-like guest fields', async () => {
+  const originalGuestFind = Guest.find;
+  Guest.find = () => ({
+    sort: async () => [
+      {
+        fullName: '=1+1',
+        attending: true,
+        companions: 0,
+        dietaryRestrictions: '',
+        cardPayment: { status: 'pending', amountPaid: 0, notes: '' },
+        songRequest: '',
+        message: '',
+      },
+    ],
+  });
+
+  const response = {
+    headers: {},
+    statusCode: 200,
+    setHeader(name, value) {
+      this.headers[name] = value;
+    },
+    status(code) {
+      this.statusCode = code;
+      return this;
+    },
+    send(body) {
+      this.body = body;
+      return this;
+    },
+  };
+
+  try {
+    await exportGuestsCsv(
+      {
+        params: { slug: 'csv-event' },
+        invitation: { _id: 'invitation-id', slug: 'csv-event' },
+      },
+      response
+    );
+
+    assert.equal(response.statusCode, 200);
+    assert.ok(response.body.includes("\"'=1+1\""));
+  } finally {
+    Guest.find = originalGuestFind;
   }
 });

@@ -16,6 +16,7 @@ import {
 } from '../controllers/invitationController.js';
 import { requireAdminAuth, requireHostOrAdminAuth } from '../middleware/auth.js';
 import { parseInvitationImageUploads } from '../middleware/invitationImageUpload.js';
+import { publicInvitationCreationLimiter } from '../middleware/publicRateLimits.js';
 
 const router = Router();
 
@@ -23,7 +24,12 @@ const router = Router();
 router.get('/', requireAdminAuth, listInvitations);
 router.get('/:slug/manage', requireHostOrAdminAuth, getInvitationForHost);
 router.get('/:slug', getInvitationBySlug);
-router.post('/', parseInvitationImageUploads, createInvitation); // Crea el borrador antes del pago
+router.post(
+  '/',
+  publicInvitationCreationLimiter,
+  parseInvitationImageUploads,
+  createInvitation
+); // Crea el borrador antes del pago
 router.post('/admin', requireAdminAuth, parseInvitationImageUploads, createAdminInvitation);
 
 // Rutas protegidas
