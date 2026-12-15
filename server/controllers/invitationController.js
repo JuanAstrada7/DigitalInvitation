@@ -5,6 +5,31 @@ import {
   storeInvitationImage,
 } from '../services/invitationImageStorage.js';
 
+const RESERVED_SLUGS = new Set([
+  'api',
+  'dashboard',
+  'panel',
+  'solicitar',
+]);
+
+export function normalizeInvitationSlug(rawSlug) {
+  return String(rawSlug || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60)
+    .replace(/-+$/g, '');
+}
+
+export function validateInvitationSlug(slug) {
+  if (slug.length < 3 || slug.length > 60) return false;
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) return false;
+  return !RESERVED_SLUGS.has(slug);
+}
+
 function getInvitationPayload(req) {
   let payload = req.body;
   try {
@@ -129,7 +154,13 @@ export const createInvitation = async (req, res) => {
       });
     }
 
-    const normalizedSlug = slug.toLowerCase().trim();
+    const normalizedSlug = normalizeInvitationSlug(slug);
+    if (!validateInvitationSlug(normalizedSlug)) {
+      return res.status(400).json({
+        message:
+          'El enlace debe tener entre 3 y 60 caracteres, usar letras, números y guiones, y no ser una ruta reservada.',
+      });
+    }
     const existing = await Invitation.findOne({ slug: normalizedSlug });
     if (existing) {
       return res.status(409).json({ message: 'Ese enlace personalizado ya está en uso' });
@@ -234,7 +265,7 @@ export const activateInvitation = async (req, res) => {
 
     res.json({
       message: 'Invitación activada y lista para compartir por WhatsApp',
-      publicUrl: `/invitacion/${invitation.slug}`,
+      publicUrl: `/${invitation.slug}`,
       hostPanelUrl: `/panel/${invitation.slug}#token=${invitation.hostToken}`,
       invitation,
     });

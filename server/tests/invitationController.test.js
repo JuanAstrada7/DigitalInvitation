@@ -4,6 +4,7 @@ import Invitation from '../models/Invitation.js';
 import Guest from '../models/Guest.js';
 import {
   archiveInvitation,
+  activateInvitation,
   expireInvitation,
   getInvitationBySlug,
   getInvitationForHost,
@@ -13,6 +14,8 @@ import {
   reactivateInvitation,
   updateOrderStatus,
   updateInvitation,
+  normalizeInvitationSlug,
+  validateInvitationSlug,
 } from '../controllers/invitationController.js';
 import {
   createGuestRsvp,
@@ -228,6 +231,44 @@ test('archived invitations are no longer available publicly', async () => {
 
     assert.equal(response.statusCode, 410);
     assert.equal(response.body.status, 'archived');
+  } finally {
+    Invitation.findOne = originalFindOne;
+  }
+});
+
+test('normalizes and validates public invitation slugs', () => {
+  assert.equal(normalizeInvitationSlug('  Mi Evento & Fiesta!  '), 'mi-evento-fiesta');
+  assert.equal(normalizeInvitationSlug('demo-boda'), 'demo-boda');
+  assert.equal(validateInvitationSlug('mi-evento-2026'), true);
+  assert.equal(validateInvitationSlug('panel'), false);
+  assert.equal(validateInvitationSlug('ab'), false);
+  assert.equal(validateInvitationSlug('bad slug'), false);
+});
+
+test('activation returns the real public route', async () => {
+  const originalFindOne = Invitation.findOne;
+  const invitation = {
+    slug: 'sample-event',
+    status: 'draft',
+    isPaid: false,
+    origin: 'web-request',
+    orderStatus: 'awaiting_payment',
+    save: async () => {},
+  };
+  Invitation.findOne = async () => invitation;
+
+  try {
+    const response = createResponse();
+    await activateInvitation(
+      { params: { slug: 'sample-event' } },
+      response
+    );
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(invitation.status, 'active');
+    assert.equal(invitation.isPaid, true);
+    assert.equal(invitation.orderStatus, 'completed');
+    assert.equal(response.body.publicUrl, '/sample-event');
   } finally {
     Invitation.findOne = originalFindOne;
   }
@@ -579,6 +620,43 @@ test('finalized invitations reject new RSVPs with a clear message', async () => 
     assert.match(response.body.message, /fue finalizada/);
   } finally {
     Invitation.findOne = originalFindOne;
+    Guest.create = originalGuestCreate;
+  }
+});
+
+test('duplicate RSVPs are rejected within ten minutes', async () => {
+  const originalInvitationFindOne = Invitation.findOne;
+  const originalGuestFindOne = Guest.findOne;
+  const originalGuestCreate = Guest.create;
+  Invitation.findOne = async () => ({
+    _id: 'active-id',
+    slug: 'active-event',
+    status: 'active',
+  });
+  Guest.findOne = async () => ({ _id: 'existing-rsvp' });
+  Guest.create = async () => {
+    throw new Error('Duplicate RSVP should not be persisted');
+  };
+
+  try {
+    const response = createResponse();
+    await createGuestRsvp(
+      {
+        body: {
+          slug: 'active-event',
+          fullName: 'Invitado repetido',
+          attending: true,
+          companions: 1,
+        },
+      },
+      response
+    );
+
+    assert.equal(response.statusCode, 409);
+    assert.match(response.body.message, /Ya registramos/);
+  } finally {
+    Invitation.findOne = originalInvitationFindOne;
+    Guest.findOne = originalGuestFindOne;
     Guest.create = originalGuestCreate;
   }
 });

@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import mongoose from 'mongoose';
+import helmet from 'helmet';
 import { connectDB } from './config/db.js';
 import invitationRoutes from './routes/invitationRoutes.js';
 import guestRoutes from './routes/guestRoutes.js';
@@ -23,10 +24,33 @@ if (process.env.TRUST_PROXY_HOPS) {
 // Conectar a la base de datos antes de aceptar solicitudes
 await connectDB();
 
+const configuredOrigins = (
+  process.env.CLIENT_URLS ||
+  process.env.CLIENT_URL ||
+  'http://localhost:5173'
+)
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
 // Middlewares
+app.disable('x-powered-by');
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+  })
+);
 app.use(
   cors({
-    origin: process.env.CLIENT_URL || 'http://localhost:5173',
+    origin(origin, callback) {
+      if (!origin || configuredOrigins.includes(origin)) {
+        callback(null, true);
+        return;
+      }
+      const error = new Error('Origen no permitido por CORS');
+      error.status = 403;
+      callback(error);
+    },
     credentials: true,
   })
 );
@@ -61,6 +85,22 @@ app.use((err, req, res, next) => {
   });
 });
 
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
   console.log(`Servidor corriendo en http://localhost:${PORT}`);
 });
+
+async function shutdown(signal) {
+  console.log(`Recibida señal ${signal}; cerrando el servidor...`);
+  server.close(async () => {
+    await mongoose.disconnect();
+    process.exit(0);
+  });
+
+  setTimeout(() => {
+    console.error('El cierre ordenado excedió el tiempo límite');
+    process.exit(1);
+  }, 10_000).unref();
+}
+
+process.once('SIGTERM', () => void shutdown('SIGTERM'));
+process.once('SIGINT', () => void shutdown('SIGINT'));

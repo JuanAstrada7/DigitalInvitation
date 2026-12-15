@@ -85,6 +85,19 @@ export const createGuestRsvp = async (req, res) => {
       });
     }
 
+    const duplicate = await Guest.findOne({
+      invitationId: invitation._id,
+      fullName: fullName.trim(),
+      attending,
+      companions: attending ? companionCount : 0,
+      createdAt: { $gte: new Date(Date.now() - 10 * 60 * 1000) },
+    });
+    if (duplicate) {
+      return res.status(409).json({
+        message: 'Ya registramos una confirmación igual hace pocos minutos.',
+      });
+    }
+
     const guest = await Guest.create({
       invitationId: invitation._id,
       fullName: fullName.trim(),
@@ -180,13 +193,33 @@ export const updateGuestPayment = async (req, res) => {
       return res.status(404).json({ message: 'Invitado no encontrado' });
     }
 
-    if (req.invitation && String(guest.invitationId) !== String(req.invitation._id)) {
+    let invitation = req.invitation;
+    if (!invitation && req.isAdmin) {
+      invitation = await Invitation.findOne({
+        slug: req.params.slug.toLowerCase().trim(),
+      });
+    }
+    if (req.isAdmin && !invitation) {
+      return res.status(404).json({ message: 'Invitación no encontrada' });
+    }
+
+    if (
+      (req.invitation || req.isAdmin) &&
+      invitation &&
+      String(guest.invitationId) !== String(invitation._id)
+    ) {
       return res.status(403).json({ message: 'Este invitado no pertenece a tu evento' });
     }
 
     if (status !== undefined) guest.cardPayment.status = status;
     if (amountPaid !== undefined) {
-      guest.cardPayment.amountPaid = Math.max(0, Number(amountPaid) || 0);
+      const parsedAmount = Number(amountPaid);
+      if (!Number.isFinite(parsedAmount) || parsedAmount < 0) {
+        return res.status(400).json({
+          message: 'El monto abonado debe ser un número mayor o igual a cero',
+        });
+      }
+      guest.cardPayment.amountPaid = parsedAmount;
     }
     if (notes !== undefined) guest.cardPayment.notes = String(notes).trim();
 

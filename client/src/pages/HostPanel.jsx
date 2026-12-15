@@ -22,7 +22,7 @@ const PAYMENT_STATUS_OPTIONS = [
 function getStoredHostToken(slug) {
   if (!slug) return "";
   try {
-    return localStorage.getItem(`host_token_${slug}`) || "";
+    return sessionStorage.getItem(`host_token_${slug}`) || "";
   } catch {
     return "";
   }
@@ -31,7 +31,7 @@ function getStoredHostToken(slug) {
 function setStoredHostToken(slug, token) {
   if (!slug || !token) return;
   try {
-    localStorage.setItem(`host_token_${slug}`, token);
+    sessionStorage.setItem(`host_token_${slug}`, token);
   } catch {
     // ignore storage errors
   }
@@ -40,7 +40,7 @@ function setStoredHostToken(slug, token) {
 function clearStoredHostToken(slug) {
   if (!slug) return;
   try {
-    localStorage.removeItem(`host_token_${slug}`);
+    sessionStorage.removeItem(`host_token_${slug}`);
   } catch {
     // ignore storage errors
   }

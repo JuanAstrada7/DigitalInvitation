@@ -9,6 +9,9 @@ const invitationSchema = new mongoose.Schema(
       unique: true,
       lowercase: true,
       trim: true,
+      minlength: 3,
+      maxlength: 60,
+      match: /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
     },
     templateId: {
       type: String,
