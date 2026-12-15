@@ -67,6 +67,19 @@ Set-Location ../server
 npm test
 ```
 
+## Pruebas E2E y CI
+
+Las pruebas de interfaz usan Playwright y Chromium:
+
+```powershell
+Set-Location client
+npx playwright install chromium
+npm run test:e2e
+```
+
+El workflow de GitHub Actions en `.github/workflows/ci.yml` ejecuta lint,
+build, pruebas E2E y pruebas del servidor en cada push y pull request.
+
 ## Flujo funcional
 
 1. El cliente crea una solicitud y queda como borrador.
