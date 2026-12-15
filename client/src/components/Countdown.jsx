@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 
-function getTimeRemaining(targetDate) {
+function getTimeRemaining(targetDate, now) {
   const target = new Date(targetDate).getTime();
-  const diff = target - Date.now();
+  const diff = target - now;
 
   if (!targetDate || Number.isNaN(target) || diff <= 0) {
     return null;
@@ -17,16 +17,17 @@ function getTimeRemaining(targetDate) {
 }
 
 export default function Countdown({ eventDate, theme }) {
-  const [timeLeft, setTimeLeft] = useState(() => getTimeRemaining(eventDate));
+  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
-    setTimeLeft(getTimeRemaining(eventDate));
     const timer = setInterval(() => {
-      setTimeLeft(getTimeRemaining(eventDate));
+      setNow(Date.now());
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [eventDate]);
+  }, []);
+
+  const timeLeft = getTimeRemaining(eventDate, now);
 
   if (!timeLeft) return null;
 

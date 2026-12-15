@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import Swal from "sweetalert2";
 import { TEMPLATE_OPTIONS } from "../data/templateThemes";
 import {
@@ -99,7 +99,6 @@ function buildClientWhatsAppUrl(rawPhone, text = "") {
 }
 
 export default function Dashboard() {
-  const { slug: routeSlug } = useParams();
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const fragmentToken = new URLSearchParams(location.hash.slice(1)).get("token");
@@ -110,7 +109,7 @@ export default function Dashboard() {
   ).trim();
   const actionRef = useRef(null);
 
-  const [selectedSlug, setSelectedSlug] = useState(routeSlug || "");
+  const [selectedSlug, setSelectedSlug] = useState("");
   const [invitation, setInvitation] = useState(null);
   const [loadingInv, setLoadingInv] = useState(false);
   const [activating, setActivating] = useState(false);
@@ -127,7 +126,9 @@ export default function Dashboard() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [originFilter, setOriginFilter] = useState("");
   const [orderStatusFilter, setOrderStatusFilter] = useState("");
-  const [loadingOrders, setLoadingOrders] = useState(false);
+  const [loadingOrders, setLoadingOrders] = useState(
+    () => Boolean(queryToken || getAdminToken())
+  );
   const [currentPage, setCurrentPage] = useState(1);
   const [totalOrders, setTotalOrders] = useState(0);
 
@@ -148,8 +149,6 @@ export default function Dashboard() {
   useEffect(() => {
     if (queryToken) {
       setAdminToken(queryToken);
-      setSavedToken(queryToken);
-      setAdminTokenInput(queryToken);
       clearTokenFromUrl();
     }
   }, [queryToken]);
@@ -198,17 +197,43 @@ export default function Dashboard() {
   }
 
   useEffect(() => {
-    if (savedToken) {
-      fetchAdminOrders(
-        savedToken,
-        statusFilter,
-        originFilter,
-        orderStatusFilter,
-        currentPage
-      );
-    } else {
-      setOrdersList([]);
+    if (!savedToken) return undefined;
+
+    let active = true;
+    async function loadOrders() {
+      try {
+        const result = await listInvitations(
+          statusFilter,
+          savedToken,
+          originFilter,
+          orderStatusFilter,
+          currentPage,
+          ORDERS_PAGE_SIZE
+        );
+        if (!active) return;
+
+        const normalized = Array.isArray(result?.items) ? result.items : [];
+        setOrdersList(normalized);
+        setTotalOrders(Number(result?.total) || 0);
+        if (result?.page && result.page !== currentPage) {
+          setCurrentPage(result.page);
+        }
+      } catch (err) {
+        if (!active) return;
+        Swal.fire({
+          icon: "error",
+          title: "No se pudieron cargar las solicitudes",
+          text: err.message,
+        });
+      } finally {
+        if (active) setLoadingOrders(false);
+      }
     }
+
+    void loadOrders();
+    return () => {
+      active = false;
+    };
   }, [savedToken, statusFilter, originFilter, orderStatusFilter, currentPage]);
 
   async function selectInvitation(targetOrItem, shouldScroll = false) {
@@ -245,19 +270,14 @@ export default function Dashboard() {
     }
   }
 
-  useEffect(() => {
-    if (routeSlug) {
-      selectInvitation(routeSlug, false);
-    }
-  }, [routeSlug]);
-
   function handleSaveAdminToken(e) {
     e.preventDefault();
     const clean = adminTokenInput.trim();
     if (!clean) return;
     setAdminToken(clean);
     setSavedToken(clean);
-    fetchAdminOrders(clean, statusFilter);
+    setTotalOrders(0);
+    setLoadingOrders(true);
     Swal.fire({
       icon: "success",
       title: "Token guardado",
@@ -272,6 +292,8 @@ export default function Dashboard() {
     setSavedToken("");
     setAdminTokenInput("");
     setOrdersList([]);
+    setTotalOrders(0);
+    setLoadingOrders(false);
     setInvitation(null);
   }
 
@@ -694,6 +716,7 @@ export default function Dashboard() {
                     statusFilter === "all" ? "btn-dark" : "btn-outline-dark"
                   }`}
                   onClick={() => {
+                    setLoadingOrders(true);
                     setStatusFilter("all");
                     setCurrentPage(1);
                   }}
@@ -706,6 +729,7 @@ export default function Dashboard() {
                     statusFilter === "draft" ? "btn-dark" : "btn-outline-dark"
                   }`}
                   onClick={() => {
+                    setLoadingOrders(true);
                     setStatusFilter("draft");
                     setCurrentPage(1);
                   }}
@@ -718,6 +742,7 @@ export default function Dashboard() {
                     statusFilter === "active" ? "btn-dark" : "btn-outline-dark"
                   }`}
                   onClick={() => {
+                    setLoadingOrders(true);
                     setStatusFilter("active");
                     setCurrentPage(1);
                   }}
@@ -730,6 +755,7 @@ export default function Dashboard() {
                     statusFilter === "expired" ? "btn-dark" : "btn-outline-dark"
                   }`}
                   onClick={() => {
+                    setLoadingOrders(true);
                     setStatusFilter("expired");
                     setCurrentPage(1);
                   }}
@@ -744,6 +770,7 @@ export default function Dashboard() {
                       : "btn-outline-dark"
                   }`}
                   onClick={() => {
+                    setLoadingOrders(true);
                     setStatusFilter("archived");
                     setCurrentPage(1);
                   }}
@@ -763,6 +790,7 @@ export default function Dashboard() {
                   className="form-select form-select-sm"
                   value={originFilter}
                   onChange={(e) => {
+                    setLoadingOrders(true);
                     setOriginFilter(e.target.value);
                     setCurrentPage(1);
                   }}
@@ -787,6 +815,7 @@ export default function Dashboard() {
                   className="form-select form-select-sm"
                   value={orderStatusFilter}
                   onChange={(e) => {
+                    setLoadingOrders(true);
                     setOrderStatusFilter(e.target.value);
                     setCurrentPage(1);
                   }}
@@ -949,7 +978,10 @@ export default function Dashboard() {
                     type="button"
                     className="btn btn-sm btn-outline-dark"
                     disabled={currentPage <= 1 || loadingOrders}
-                    onClick={() => setCurrentPage((page) => page - 1)}
+                    onClick={() => {
+                      setLoadingOrders(true);
+                      setCurrentPage((page) => page - 1);
+                    }}
                   >
                     Anterior
                   </button>
@@ -965,7 +997,10 @@ export default function Dashboard() {
                         Math.ceil(totalOrders / ORDERS_PAGE_SIZE) ||
                       loadingOrders
                     }
-                    onClick={() => setCurrentPage((page) => page + 1)}
+                    onClick={() => {
+                      setLoadingOrders(true);
+                      setCurrentPage((page) => page + 1);
+                    }}
                   >
                     Siguiente
                   </button>

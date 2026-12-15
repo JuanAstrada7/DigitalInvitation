@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import Swal from "sweetalert2";
 import {
@@ -67,12 +67,6 @@ function GuestPaymentRow({ guest, slug, token, onSaved }) {
   const [amountPaid, setAmountPaid] = useState(guest.cardPayment?.amountPaid ?? 0);
   const [notes, setNotes] = useState(guest.cardPayment?.notes || "");
   const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    setStatus(guest.cardPayment?.status || "pending");
-    setAmountPaid(guest.cardPayment?.amountPaid ?? 0);
-    setNotes(guest.cardPayment?.notes || "");
-  }, [guest]);
 
   const totalPeople = guest.attending ? 1 + (Number(guest.companions) || 0) : 0;
 
@@ -233,7 +227,7 @@ export default function HostPanel() {
 
   const [savingEdit, setSavingEdit] = useState(false);
 
-  function hydrateEditForm(inv) {
+  const hydrateEditForm = useCallback((inv) => {
     if (!inv) return;
     const ev = inv.eventData || {};
     const gift = inv.giftRegistry || {};
@@ -256,9 +250,9 @@ export default function HostPanel() {
     setCeremonyMapUrl(loc.ceremony?.mapUrl || "");
     setPartyAddress(loc.party?.address || "");
     setPartyMapUrl(loc.party?.mapUrl || "");
-  }
+  }, []);
 
-  async function loadGuests(tokenToUse = savedToken) {
+  const loadGuests = useCallback(async (tokenToUse) => {
     if (!slug || !tokenToUse) {
       setGuestsData({ summary: null, guests: [] });
       return;
@@ -272,31 +266,7 @@ export default function HostPanel() {
     } catch {
       setGuestsData({ summary: null, guests: [] });
     }
-  }
-
-  async function loadHostData(tokenToUse = savedToken) {
-    if (!slug) return;
-    setLoading(true);
-    try {
-      const inv = tokenToUse
-        ? await getInvitationForHost(slug, tokenToUse)
-        : await getInvitationBySlug(slug);
-      setInvitation(inv);
-      hydrateEditForm(inv);
-      if (tokenToUse) {
-        await loadGuests(tokenToUse);
-      }
-    } catch (err) {
-      setInvitation(null);
-      Swal.fire({
-        icon: "error",
-        title: "No se pudo cargar tu invitación",
-        text: err.message,
-      });
-    } finally {
-      setLoading(false);
-    }
-  }
+  }, [slug]);
 
   useEffect(() => {
     const activeToken = queryToken || getStoredHostToken(slug) || getAdminToken();
@@ -304,10 +274,39 @@ export default function HostPanel() {
       setStoredHostToken(slug, queryToken);
       clearTokenFromUrl();
     }
-    setSavedToken(activeToken);
-    setTokenInput(activeToken);
-    loadHostData(activeToken);
-  }, [slug, queryToken]);
+
+    let active = true;
+    async function loadHostData() {
+      try {
+        const inv = activeToken
+          ? await getInvitationForHost(slug, activeToken)
+          : await getInvitationBySlug(slug);
+        if (!active) return;
+        setInvitation(inv);
+        hydrateEditForm(inv);
+        if (activeToken) {
+          await loadGuests(activeToken);
+        } else {
+          setGuestsData({ summary: null, guests: [] });
+        }
+      } catch (err) {
+        if (!active) return;
+        setInvitation(null);
+        Swal.fire({
+          icon: "error",
+          title: "No se pudo cargar tu invitación",
+          text: err.message,
+        });
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    void loadHostData();
+    return () => {
+      active = false;
+    };
+  }, [slug, queryToken, hydrateEditForm, loadGuests]);
 
   function handleSaveToken(e) {
     e.preventDefault();
@@ -637,7 +636,7 @@ export default function HostPanel() {
                   <tbody>
                     {guestsList.map((g) => (
                       <GuestPaymentRow
-                        key={g._id}
+                        key={`${g._id}:${g.cardPayment?.status || "pending"}:${g.cardPayment?.amountPaid ?? 0}:${g.cardPayment?.notes || ""}`}
                         guest={g}
                         slug={invitation.slug}
                         token={savedToken}
