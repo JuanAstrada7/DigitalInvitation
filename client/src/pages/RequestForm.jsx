@@ -284,8 +284,8 @@ export default function RequestForm() {
 
       Swal.fire({
         icon: "success",
-        title: "¡Solicitud enviada!",
-        text: "Ya registramos tu pedido. Podés abrir WhatsApp para avisarnos o ver tu borrador preliminar.",
+        title: "¡Solicitud recibida!",
+        text: "Guardamos tus datos. Revisaremos tu pedido y te contactaremos por WhatsApp para coordinar el demo.",
       });
     } catch (err) {
       Swal.fire({
@@ -342,14 +342,16 @@ export default function RequestForm() {
             </span>
             <h1 className="h3 mb-2">¡Recibimos los datos de tu invitación!</h1>
             <p className="text-muted mb-3">
-              Tu borrador preliminar <strong>{createdOrder.slug}</strong> muestra
-              tus datos, la portada elegida y las fotos adjuntas. La música se
-              reproduce si ingresaste un enlace directo a un MP3. La confirmación
-              de asistencia se habilita al activar la invitación.
+              Guardamos tu solicitud correctamente. La vista previa{" "}
+              <strong>{createdOrder.slug}</strong> muestra tus datos, la portada
+              elegida y las fotos adjuntas. Todavía no está activa para compartir
+              con tus invitados; la confirmación de asistencia se habilita al
+              activarla.
             </p>
             <p className="text-muted small mb-4">
-              Avisanos por WhatsApp para coordinar los últimos detalles y pasarte el
-              demo final antes del pago.
+              Revisaremos la información y te contactaremos por WhatsApp para
+              coordinar los últimos detalles y pasarte el demo final antes del
+              pago. Si preferís escribirnos ahora, podés hacerlo desde el botón.
             </p>
 
             <div className="d-flex flex-wrap justify-content-center gap-2">
@@ -363,7 +365,7 @@ export default function RequestForm() {
                 rel="noopener noreferrer"
                 className="btn btn-success px-4"
               >
-                Avisar por WhatsApp ahora
+                Escribirnos por WhatsApp (opcional)
               </a>
               <Link
                 to={`/${createdOrder.slug}`}

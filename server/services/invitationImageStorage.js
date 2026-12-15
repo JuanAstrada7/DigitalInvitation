@@ -107,5 +107,9 @@ export async function storeInvitationImage(buffer, contentType) {
 
 export async function deleteInvitationImage(fileId) {
   const bucket = getInvitationImageBucket();
-  await bucket.delete(new mongoose.mongo.ObjectId(fileId));
+  const imageObjectId = new mongoose.mongo.ObjectId(fileId);
+  const imageExists = await bucket.find({ _id: imageObjectId }).hasNext();
+  if (imageExists) {
+    await bucket.delete(imageObjectId);
+  }
 }

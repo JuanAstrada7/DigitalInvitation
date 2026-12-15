@@ -31,6 +31,18 @@ export const createGuestRsvp = async (req, res) => {
       });
     }
 
+    if (invitation.status === 'expired') {
+      return res.status(410).json({
+        message: 'Esta invitación fue finalizada y ya no admite confirmaciones',
+      });
+    }
+
+    if (invitation.status === 'archived' || invitation.status === 'purging') {
+      return res.status(410).json({
+        message: 'Esta invitación ya no está disponible para confirmar asistencia',
+      });
+    }
+
     if (invitation.status !== 'active') {
       return res.status(403).json({
         message: 'Esta invitación aún está en modo borrador y no admite confirmaciones',

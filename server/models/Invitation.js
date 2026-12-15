@@ -16,8 +16,27 @@ const invitationSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['draft', 'active', 'expired'],
+      enum: ['draft', 'active', 'expired', 'archived', 'purging'],
       default: 'draft',
+    },
+    origin: {
+      type: String,
+      enum: ['web-request', 'manual-client', 'test', 'demo', 'unclassified'],
+      default: 'unclassified',
+    },
+    orderStatus: {
+      type: String,
+      enum: [
+        'new',
+        'in_progress',
+        'demo_sent',
+        'awaiting_payment',
+        'completed',
+        'closed',
+        'not_applicable',
+        'unclassified',
+      ],
+      default: 'unclassified',
     },
     isPaid: {
       type: Boolean,

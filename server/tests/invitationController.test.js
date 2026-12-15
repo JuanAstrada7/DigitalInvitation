@@ -1,0 +1,510 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import Invitation from '../models/Invitation.js';
+import Guest from '../models/Guest.js';
+import {
+  archiveInvitation,
+  expireInvitation,
+  getInvitationBySlug,
+  getInvitationForHost,
+  listInvitations,
+  purgeArchivedInvitation,
+  restoreInvitation,
+  reactivateInvitation,
+  updateOrderStatus,
+  updateInvitation,
+} from '../controllers/invitationController.js';
+import { createGuestRsvp } from '../controllers/guestController.js';
+
+function createResponse() {
+  return {
+    statusCode: 200,
+    body: null,
+    status(code) {
+      this.statusCode = code;
+      return this;
+    },
+    json(body) {
+      this.body = body;
+      return this;
+    },
+  };
+}
+
+async function withFindOne(invitation, callback) {
+  const originalFindOne = Invitation.findOne;
+  Invitation.findOne = async () => invitation;
+  try {
+    await callback();
+  } finally {
+    Invitation.findOne = originalFindOne;
+  }
+}
+
+test('only draft invitations can be archived and archived drafts can be restored', async (t) => {
+  await t.test('archives a draft', async () => {
+    const invitation = {
+      status: 'draft',
+      save: async () => {},
+    };
+
+    await withFindOne(invitation, async () => {
+      const response = createResponse();
+      await archiveInvitation({ params: { slug: ' TEST-DRAFT ' } }, response);
+
+      assert.equal(response.statusCode, 200);
+      assert.equal(invitation.status, 'archived');
+    });
+  });
+
+  await t.test('does not archive an active invitation', async () => {
+    let saved = false;
+    const invitation = {
+      status: 'active',
+      save: async () => {
+        saved = true;
+      },
+    };
+
+    await withFindOne(invitation, async () => {
+      const response = createResponse();
+      await archiveInvitation({ params: { slug: 'active-event' } }, response);
+
+      assert.equal(response.statusCode, 409);
+      assert.equal(saved, false);
+      assert.equal(invitation.status, 'active');
+    });
+  });
+
+  await t.test('restores an archived invitation as an unpaid draft', async () => {
+    const invitation = {
+      status: 'archived',
+      isPaid: false,
+      save: async () => {},
+    };
+
+    await withFindOne(invitation, async () => {
+      const response = createResponse();
+      await restoreInvitation({ params: { slug: 'archived-event' } }, response);
+
+      assert.equal(response.statusCode, 200);
+      assert.equal(invitation.status, 'draft');
+      assert.equal(invitation.isPaid, false);
+    });
+  });
+
+  await t.test('does not restore a paid invitation', async () => {
+    let saved = false;
+    const invitation = {
+      status: 'archived',
+      isPaid: true,
+      origin: 'web-request',
+      save: async () => {
+        saved = true;
+      },
+    };
+
+    await withFindOne(invitation, async () => {
+      const response = createResponse();
+      await restoreInvitation({ params: { slug: 'paid-event' } }, response);
+
+      assert.equal(response.statusCode, 409);
+      assert.equal(saved, false);
+      assert.equal(invitation.status, 'archived');
+    });
+  });
+
+  await t.test('does not restore a catalog demo', async () => {
+    let saved = false;
+    const invitation = {
+      status: 'archived',
+      isPaid: false,
+      origin: 'demo',
+      save: async () => {
+        saved = true;
+      },
+    };
+
+    await withFindOne(invitation, async () => {
+      const response = createResponse();
+      await restoreInvitation({ params: { slug: 'demo-event' } }, response);
+
+      assert.equal(response.statusCode, 409);
+      assert.equal(saved, false);
+      assert.equal(invitation.status, 'archived');
+    });
+  });
+});
+
+test('listing all invitations hides archived records and supports legacy unclassified records', async () => {
+  const originalFind = Invitation.find;
+  const originalCountDocuments = Invitation.countDocuments;
+  let capturedFilter;
+  let capturedSkip;
+  let capturedLimit;
+  Invitation.find = (filter) => {
+    capturedFilter = filter;
+    return {
+      sort() {
+        return this;
+      },
+      skip(value) {
+        capturedSkip = value;
+        return this;
+      },
+      limit(value) {
+        capturedLimit = value;
+        return this;
+      },
+      async lean() {
+        return [];
+      },
+    };
+  };
+  Invitation.countDocuments = async () => 22;
+
+  try {
+    const response = createResponse();
+    await listInvitations(
+      {
+        query: {
+          status: 'all',
+          origin: 'unclassified',
+          orderStatus: 'unclassified',
+          page: '3',
+          pageSize: '10',
+        },
+      },
+      response
+    );
+
+    assert.deepEqual(capturedFilter, {
+      status: { $nin: ['archived', 'purging'] },
+      $and: [
+        {
+          $or: [
+            { origin: 'unclassified' },
+            { origin: { $exists: false } },
+          ],
+        },
+        {
+          $or: [
+            { orderStatus: 'unclassified' },
+            { orderStatus: { $exists: false } },
+          ],
+        },
+      ],
+    });
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(response.body, {
+      items: [],
+      page: 3,
+      pageSize: 10,
+      total: 22,
+    });
+    assert.equal(capturedSkip, 20);
+    assert.equal(capturedLimit, 10);
+  } finally {
+    Invitation.find = originalFind;
+    Invitation.countDocuments = originalCountDocuments;
+  }
+});
+
+test('archived invitations are no longer available publicly', async () => {
+  const originalFindOne = Invitation.findOne;
+  Invitation.findOne = () => ({
+    select: async () => ({ status: 'archived' }),
+  });
+
+  try {
+    const response = createResponse();
+    await getInvitationBySlug(
+      { params: { slug: 'archived-event' } },
+      response
+    );
+
+    assert.equal(response.statusCode, 410);
+    assert.equal(response.body.status, 'archived');
+  } finally {
+    Invitation.findOne = originalFindOne;
+  }
+});
+
+test('finalizing disables public access while preserving authorized host access', async () => {
+  const originalFindOne = Invitation.findOne;
+  const invitation = {
+    slug: 'client-event',
+    status: 'active',
+    isPaid: false,
+    origin: 'manual-client',
+    orderStatus: 'in_progress',
+    hostToken: 'secret-token',
+    save: async () => {},
+    toObject() {
+      return {
+        slug: this.slug,
+        status: this.status,
+        hostToken: this.hostToken,
+      };
+    },
+  };
+  Invitation.findOne = async () => invitation;
+
+  try {
+    const expireResponse = createResponse();
+    await expireInvitation(
+      { params: { slug: 'client-event' } },
+      expireResponse
+    );
+    assert.equal(expireResponse.statusCode, 200);
+    assert.equal(invitation.status, 'expired');
+    assert.equal(invitation.orderStatus, 'in_progress');
+
+    const publicResponse = createResponse();
+    Invitation.findOne = () => ({
+      select: async () => invitation,
+    });
+    await getInvitationBySlug(
+      { params: { slug: 'client-event' } },
+      publicResponse
+    );
+    assert.equal(publicResponse.statusCode, 410);
+
+    Invitation.findOne = async () => invitation;
+    const hostResponse = createResponse();
+    await getInvitationForHost(
+      {
+        params: { slug: 'client-event' },
+        invitation,
+        isAdmin: false,
+      },
+      hostResponse
+    );
+    assert.equal(hostResponse.statusCode, 200);
+    assert.equal(hostResponse.body.status, 'expired');
+    assert.equal('hostToken' in hostResponse.body, false);
+
+    const reactivateResponse = createResponse();
+    await reactivateInvitation(
+      { params: { slug: 'client-event' } },
+      reactivateResponse
+    );
+    assert.equal(reactivateResponse.statusCode, 200);
+    assert.equal(invitation.status, 'active');
+    assert.equal(invitation.isPaid, false);
+    assert.equal(invitation.orderStatus, 'in_progress');
+  } finally {
+    Invitation.findOne = originalFindOne;
+  }
+});
+
+test('permanently deletes only archived, unpaid invitations without guests', async (t) => {
+  const originalFindOne = Invitation.findOne;
+  const originalGuestCountDocuments = Guest.countDocuments;
+  const originalFindOneAndUpdate = Invitation.findOneAndUpdate;
+  const originalDeleteOne = Invitation.deleteOne;
+
+  try {
+    await t.test('rejects active invitations', async () => {
+      Invitation.findOne = async () => ({
+        _id: 'active-id',
+        slug: 'client-event',
+        status: 'active',
+        origin: 'web-request',
+        isPaid: true,
+        eventData: {},
+      });
+      Guest.countDocuments = async () => {
+        throw new Error('Should reject before checking guests');
+      };
+
+      const response = createResponse();
+      await purgeArchivedInvitation(
+        { params: { slug: 'client-event' } },
+        response
+      );
+
+      assert.equal(response.statusCode, 409);
+      assert.match(response.body.message, /borradores archivados/);
+    });
+
+    await t.test('protects catalog demos even if they are archived', async () => {
+      Invitation.findOne = async () => ({
+        _id: 'demo-id',
+        slug: 'demo-vintage-boda',
+        status: 'archived',
+        origin: 'demo',
+        isPaid: true,
+        eventData: {},
+      });
+
+      const response = createResponse();
+      await purgeArchivedInvitation(
+        { params: { slug: 'demo-vintage-boda' } },
+        response
+      );
+
+      assert.equal(response.statusCode, 409);
+    });
+
+    await t.test('blocks deletion when RSVP records exist', async () => {
+      let deleteCalled = false;
+      Invitation.findOne = async () => ({
+        _id: 'archived-id',
+        status: 'archived',
+        origin: 'test',
+        isPaid: false,
+        eventData: {},
+      });
+      Guest.countDocuments = async () => 1;
+      Invitation.findOneAndUpdate = async () => {
+        throw new Error('Should not claim an invitation with guests');
+      };
+      Invitation.deleteOne = async () => {
+        deleteCalled = true;
+        return { deletedCount: 1 };
+      };
+
+      const response = createResponse();
+      await purgeArchivedInvitation(
+        { params: { slug: 'archived-test' } },
+        response
+      );
+
+      assert.equal(response.statusCode, 409);
+      assert.match(response.body.message, /confirmaciones de invitados/);
+      assert.equal(deleteCalled, false);
+    });
+
+    await t.test('removes an archived test with no RSVP records', async () => {
+      const invitation = {
+        _id: 'archived-test-id',
+        status: 'archived',
+        origin: 'test',
+        isPaid: false,
+        eventData: {},
+      };
+      let deleted = false;
+      Invitation.findOne = async () => invitation;
+      Guest.countDocuments = async () => 0;
+      Invitation.findOneAndUpdate = async () => {
+        invitation.status = 'purging';
+        return invitation;
+      };
+      Invitation.deleteOne = async (filter) => {
+        assert.equal(filter.status, 'purging');
+        deleted = true;
+        return { deletedCount: 1 };
+      };
+
+      const response = createResponse();
+      await purgeArchivedInvitation(
+        { params: { slug: 'archived-test' } },
+        response
+      );
+
+      assert.equal(response.statusCode, 200);
+      assert.equal(deleted, true);
+    });
+  } finally {
+    Invitation.findOne = originalFindOne;
+    Guest.countDocuments = originalGuestCountDocuments;
+    Invitation.findOneAndUpdate = originalFindOneAndUpdate;
+    Invitation.deleteOne = originalDeleteOne;
+  }
+});
+
+test('completes follow-up only after activation', async () => {
+  const originalFindOne = Invitation.findOne;
+  const invitation = {
+    slug: 'sample',
+    status: 'draft',
+    orderStatus: 'demo_sent',
+    save: async () => {},
+  };
+  Invitation.findOne = async () => invitation;
+
+  try {
+    const blockedResponse = createResponse();
+    await updateOrderStatus(
+      {
+        params: { slug: 'sample' },
+        body: { orderStatus: 'completed' },
+      },
+      blockedResponse
+    );
+    assert.equal(blockedResponse.statusCode, 409);
+    assert.equal(invitation.orderStatus, 'demo_sent');
+
+    invitation.status = 'active';
+    const successResponse = createResponse();
+    await updateOrderStatus(
+      {
+        params: { slug: 'sample' },
+        body: { orderStatus: 'completed' },
+      },
+      successResponse
+    );
+    assert.equal(successResponse.statusCode, 200);
+    assert.equal(invitation.orderStatus, 'completed');
+  } finally {
+    Invitation.findOne = originalFindOne;
+  }
+});
+
+test('prevents generic updates from bypassing invitation lifecycle actions', async () => {
+  const invitation = {
+    status: 'active',
+    isPaid: true,
+    save: async () => {
+      throw new Error('Should reject before saving');
+    },
+  };
+  const response = createResponse();
+
+  await updateInvitation(
+    {
+      params: { slug: 'client-event' },
+      invitation,
+      isAdmin: true,
+      body: { status: 'archived', isPaid: false },
+    },
+    response
+  );
+
+  assert.equal(response.statusCode, 400);
+  assert.equal(invitation.status, 'active');
+  assert.equal(invitation.isPaid, true);
+});
+
+test('finalized invitations reject new RSVPs with a clear message', async () => {
+  const originalFindOne = Invitation.findOne;
+  const originalGuestCreate = Guest.create;
+  Invitation.findOne = async () => ({
+    slug: 'finished-event',
+    status: 'expired',
+  });
+  Guest.create = async () => {
+    throw new Error('Should not create a guest RSVP');
+  };
+
+  try {
+    const response = createResponse();
+    await createGuestRsvp(
+      {
+        body: {
+          slug: 'finished-event',
+          fullName: 'Invitado de prueba',
+          attending: true,
+        },
+      },
+      response
+    );
+
+    assert.equal(response.statusCode, 410);
+    assert.match(response.body.message, /fue finalizada/);
+  } finally {
+    Invitation.findOne = originalFindOne;
+    Guest.create = originalGuestCreate;
+  }
+});

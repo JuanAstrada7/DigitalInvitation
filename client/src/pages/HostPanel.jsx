@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import Swal from "sweetalert2";
 import {
   getInvitationBySlug,
+  getInvitationForHost,
   updateInvitation,
   getGuestsBySlug,
   updateGuestPayment,
@@ -270,7 +271,9 @@ export default function HostPanel() {
     if (!slug) return;
     setLoading(true);
     try {
-      const inv = await getInvitationBySlug(slug);
+      const inv = tokenToUse
+        ? await getInvitationForHost(slug, tokenToUse)
+        : await getInvitationBySlug(slug);
       setInvitation(inv);
       hydrateEditForm(inv);
       if (tokenToUse) {
@@ -484,6 +487,10 @@ export default function HostPanel() {
             >
               {invitation.status === "active"
                 ? "Invitación activa"
+                : invitation.status === "expired"
+                ? "Invitación finalizada"
+                : invitation.status === "archived"
+                ? "Borrador archivado"
                 : "Borrador en revisión"}
             </span>
             <h1 className="h3 mb-1">
@@ -504,9 +511,11 @@ export default function HostPanel() {
                 Compartir por WhatsApp
               </button>
             )}
-            <Link to={`/${invitation.slug}`} className="btn btn-dark btn-sm">
-              Ver invitación
-            </Link>
+            {invitation.status !== "expired" && (
+              <Link to={`/${invitation.slug}`} className="btn btn-dark btn-sm">
+                Ver invitación
+              </Link>
+            )}
           </div>
         </div>
 
@@ -634,9 +643,25 @@ export default function HostPanel() {
           </div>
         )}
 
-        {hasToken && (
+        {hasToken && invitation.status === "expired" && (
+          <div className="alert alert-secondary" role="status">
+            El enlace público está desactivado. Podés seguir consultando y
+            descargando las confirmaciones registradas.
+          </div>
+        )}
+
+        {hasToken && invitation.status !== "expired" && (
           <div className="card border-0 shadow-sm p-4">
-            <h2 className="h5 mb-3">Editar datos de mi invitación</h2>
+            <h2 className="h5 mb-2">Editar datos de mi invitación</h2>
+            <p className="small text-muted mb-3">
+              Desde acá podés actualizar la información del evento. El modelo y
+              el diseño no se modifican desde este panel.
+            </p>
+            <div className="alert alert-info small" role="status">
+              {invitation.status === "active"
+                ? "Al guardar, los cambios se publican de inmediato en tu invitación."
+                : "Al guardar, los cambios se reflejan en la vista previa. La invitación seguirá en borrador hasta que el administrador la active."}
+            </div>
             <form onSubmit={handleUpdateEvent}>
               <div className="row g-3 mb-3">
                 <div className="col-md-6">
@@ -704,7 +729,7 @@ export default function HostPanel() {
 
               <div className="row g-3 mb-3">
                 <div className="col-md-6">
-                  <label className="form-label">URL de música</label>
+                  <label className="form-label">Enlace de música</label>
                   <input
                     type="text"
                     className="form-control"
@@ -713,7 +738,9 @@ export default function HostPanel() {
                   />
                 </div>
                 <div className="col-md-6">
-                  <label className="form-label">Galería (una URL por línea)</label>
+                  <label className="form-label">
+                    Enlaces de fotos (uno por línea)
+                  </label>
                   <textarea
                     rows="2"
                     className="form-control"
@@ -819,7 +846,11 @@ export default function HostPanel() {
                 className="btn btn-dark"
                 disabled={savingEdit}
               >
-                {savingEdit ? "Guardando..." : "Guardar cambios"}
+                {savingEdit
+                  ? "Guardando..."
+                  : invitation.status === "active"
+                  ? "Guardar y publicar cambios"
+                  : "Guardar cambios en borrador"}
               </button>
             </form>
           </div>

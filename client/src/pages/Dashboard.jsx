@@ -4,13 +4,88 @@ import Swal from "sweetalert2";
 import { TEMPLATE_OPTIONS } from "../data/templateThemes";
 import {
   getInvitationBySlug,
-  createInvitation,
+  createAdminInvitation,
   activateInvitation,
+  expireInvitation,
+  reactivateInvitation,
+  archiveInvitation,
+  restoreInvitation,
+  purgeArchivedInvitation,
+  updateOrderStatus,
   listInvitations,
   getAdminToken,
   setAdminToken,
   clearAdminToken,
 } from "../services/api";
+
+const ORIGIN_LABELS = {
+  "web-request": "Solicitud web",
+  "manual-client": "Cliente manual",
+  test: "Prueba",
+  demo: "Demo",
+  unclassified: "Sin clasificar",
+};
+
+const ORDER_STATUS_LABELS = {
+  new: "Nuevo pedido",
+  in_progress: "En preparación",
+  demo_sent: "Demo enviado",
+  awaiting_payment: "Esperando pago",
+  completed: "Pagado y activado",
+  closed: "Cerrado",
+  not_applicable: "No aplica",
+  unclassified: "Sin clasificar",
+};
+
+const ORDER_STATUS_OPTIONS = [
+  "new",
+  "in_progress",
+  "demo_sent",
+  "awaiting_payment",
+  "completed",
+  "closed",
+  "unclassified",
+];
+const ORDERS_PAGE_SIZE = 25;
+
+function getInvitationStatusLabel(status) {
+  if (status === "active") return "Activa";
+  if (status === "expired") return "Finalizada";
+  if (status === "archived") return "Archivada";
+  if (status === "purging") return "Eliminación pendiente";
+  return "Borrador";
+}
+
+function getInvitationStatusClass(status) {
+  if (status === "active") return "text-bg-success";
+  if (status === "expired") return "text-bg-secondary";
+  if (status === "archived") return "text-bg-dark";
+  if (status === "purging") return "text-bg-danger";
+  return "text-bg-warning text-dark";
+}
+
+function getInvitationOriginLabel(invitation) {
+  if (isDemoInvitation(invitation)) return ORIGIN_LABELS.demo;
+  return ORIGIN_LABELS[invitation.origin] || ORIGIN_LABELS.unclassified;
+}
+
+function isDemoInvitation(invitation) {
+  return invitation.origin === "demo" || invitation.slug?.startsWith("demo-");
+}
+
+function getOrderStatusOptions(invitation) {
+  const options =
+    invitation.status === "active"
+      ? ["completed", "closed"]
+      : ORDER_STATUS_OPTIONS.filter((status) => status !== "completed");
+  const currentStatus = ORDER_STATUS_LABELS[invitation.orderStatus]
+    ? invitation.orderStatus
+    : "unclassified";
+  if (!options.includes(currentStatus)) {
+    options.unshift(currentStatus);
+  }
+  return options;
+}
 
 function buildClientWhatsAppUrl(rawPhone, text = "") {
   const digits = String(rawPhone || "").replace(/\D/g, "");
@@ -31,6 +106,8 @@ export default function Dashboard() {
   const [invitation, setInvitation] = useState(null);
   const [loadingInv, setLoadingInv] = useState(false);
   const [activating, setActivating] = useState(false);
+  const [changingVisibility, setChangingVisibility] = useState(false);
+  const [updatingOrderStatus, setUpdatingOrderStatus] = useState(false);
 
   const [savedToken, setSavedToken] = useState(() => queryToken || getAdminToken());
   const [adminTokenInput, setAdminTokenInput] = useState(
@@ -40,7 +117,11 @@ export default function Dashboard() {
 
   const [ordersList, setOrdersList] = useState([]);
   const [statusFilter, setStatusFilter] = useState("all");
+  const [originFilter, setOriginFilter] = useState("");
+  const [orderStatusFilter, setOrderStatusFilter] = useState("");
   const [loadingOrders, setLoadingOrders] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalOrders, setTotalOrders] = useState(0);
 
   // Crear borrador (antes del pago)
   const [slug, setSlug] = useState("");
@@ -53,6 +134,7 @@ export default function Dashboard() {
   const [cardPrice, setCardPrice] = useState(0);
   const [hostName, setHostName] = useState("");
   const [hostWhatsapp, setHostWhatsapp] = useState("");
+  const [draftOrigin, setDraftOrigin] = useState("manual-client");
   const [creating, setCreating] = useState(false);
 
   useEffect(() => {
@@ -63,23 +145,44 @@ export default function Dashboard() {
     }
   }, [queryToken]);
 
-  async function fetchAdminOrders(tokenToUse = savedToken, filter = statusFilter) {
+  async function fetchAdminOrders(
+    tokenToUse = savedToken,
+    filter = statusFilter,
+    source = originFilter,
+    orderStage = orderStatusFilter,
+    pageToUse = currentPage
+  ) {
     if (!tokenToUse) {
       setOrdersList([]);
+      setTotalOrders(0);
       return;
     }
     setLoadingOrders(true);
     try {
-      const queryStatus = filter === "all" ? "" : filter;
-      const list = await listInvitations(queryStatus, tokenToUse);
-      const normalized = Array.isArray(list) ? list : [];
+      const result = await listInvitations(
+        filter,
+        tokenToUse,
+        source,
+        orderStage,
+        pageToUse,
+        ORDERS_PAGE_SIZE
+      );
+      const normalized = Array.isArray(result?.items) ? result.items : [];
       setOrdersList(normalized);
+      setTotalOrders(Number(result?.total) || 0);
+      if (result?.page && result.page !== currentPage) {
+        setCurrentPage(result.page);
+      }
       if (selectedSlug) {
         const refreshed = normalized.find((i) => i.slug === selectedSlug);
         if (refreshed) setInvitation(refreshed);
       }
-    } catch {
-      setOrdersList([]);
+    } catch (err) {
+      Swal.fire({
+        icon: "error",
+        title: "No se pudieron cargar las solicitudes",
+        text: err.message,
+      });
     } finally {
       setLoadingOrders(false);
     }
@@ -87,11 +190,17 @@ export default function Dashboard() {
 
   useEffect(() => {
     if (savedToken) {
-      fetchAdminOrders(savedToken, statusFilter);
+      fetchAdminOrders(
+        savedToken,
+        statusFilter,
+        originFilter,
+        orderStatusFilter,
+        currentPage
+      );
     } else {
       setOrdersList([]);
     }
-  }, [savedToken, statusFilter]);
+  }, [savedToken, statusFilter, originFilter, orderStatusFilter, currentPage]);
 
   async function selectInvitation(targetOrItem, shouldScroll = false) {
     if (targetOrItem && typeof targetOrItem === "object") {
@@ -173,6 +282,7 @@ export default function Dashboard() {
         name: hostName.trim(),
         whatsapp: hostWhatsapp.trim(),
       },
+      origin: draftOrigin,
       eventData: {
         eventType,
         title: title.trim(),
@@ -188,7 +298,7 @@ export default function Dashboard() {
 
     setCreating(true);
     try {
-      const res = await createInvitation(payload);
+      const res = await createAdminInvitation(payload);
       const createdInv = res.invitation || res;
       setInvitation(createdInv);
       setSelectedSlug(createdInv.slug);
@@ -212,7 +322,7 @@ export default function Dashboard() {
       setEventDate("");
       setHostName("");
       setHostWhatsapp("");
-      await fetchAdminOrders(savedToken, statusFilter);
+      await fetchAdminOrders(savedToken, statusFilter, originFilter);
     } catch (err) {
       Swal.fire({
         icon: "error",
@@ -250,6 +360,226 @@ export default function Dashboard() {
     }
   }
 
+  async function handleFinalizeInvitation(targetSlug) {
+    const result = await Swal.fire({
+      icon: "warning",
+      title: "¿Finalizar esta invitación?",
+      text: "Se desactivarán el enlace público y las nuevas confirmaciones. Los datos y las confirmaciones existentes se conservan; podés reactivarla después.",
+      showCancelButton: true,
+      confirmButtonText: "Finalizar invitación",
+      cancelButtonText: "Cancelar",
+      confirmButtonColor: "#6c757d",
+    });
+    if (!result.isConfirmed) return;
+
+    setChangingVisibility(true);
+    try {
+      const response = await expireInvitation(targetSlug);
+      if (invitation?.slug === targetSlug) {
+        setInvitation(response.invitation);
+      }
+      await fetchAdminOrders(
+        savedToken,
+        statusFilter,
+        originFilter,
+        orderStatusFilter
+      );
+      Swal.fire({
+        icon: "success",
+        title: "Invitación finalizada",
+        text: "El enlace público quedó desactivado; la información se conservó.",
+      });
+    } catch (err) {
+      Swal.fire({
+        icon: "error",
+        title: "No se pudo finalizar la invitación",
+        text: err.message,
+      });
+    } finally {
+      setChangingVisibility(false);
+    }
+  }
+
+  async function handleReactivateInvitation(targetSlug) {
+    const result = await Swal.fire({
+      icon: "question",
+      title: "¿Reactivar esta invitación?",
+      text: "El enlace público volverá a estar disponible y podrá recibir confirmaciones.",
+      showCancelButton: true,
+      confirmButtonText: "Reactivar invitación",
+      cancelButtonText: "Cancelar",
+    });
+    if (!result.isConfirmed) return;
+
+    setChangingVisibility(true);
+    try {
+      const response = await reactivateInvitation(targetSlug);
+      if (invitation?.slug === targetSlug) {
+        setInvitation(response.invitation);
+      }
+      await fetchAdminOrders(
+        savedToken,
+        statusFilter,
+        originFilter,
+        orderStatusFilter
+      );
+      Swal.fire({
+        icon: "success",
+        title: "Invitación reactivada",
+        text: `/${targetSlug} vuelve a estar disponible.`,
+      });
+    } catch (err) {
+      Swal.fire({
+        icon: "error",
+        title: "No se pudo reactivar la invitación",
+        text: err.message,
+      });
+    } finally {
+      setChangingVisibility(false);
+    }
+  }
+
+  async function handleArchive(target) {
+    const result = await Swal.fire({
+      icon: "warning",
+      title: "¿Archivar este borrador?",
+      text: "Dejará de aparecer entre los pedidos activos y no podrá abrirse públicamente. Podés restaurarlo después.",
+      showCancelButton: true,
+      confirmButtonText: "Archivar borrador",
+      cancelButtonText: "Cancelar",
+      confirmButtonColor: "#6c757d",
+    });
+    if (!result.isConfirmed) return;
+
+    try {
+      const response = await archiveInvitation(target.slug);
+      if (invitation?.slug === target.slug) {
+        setInvitation(response.invitation);
+      }
+      await fetchAdminOrders(savedToken, statusFilter, originFilter);
+      Swal.fire({
+        icon: "success",
+        title: "Borrador archivado",
+        text: "Podés encontrarlo en el filtro Archivadas y restaurarlo cuando quieras.",
+      });
+    } catch (err) {
+      Swal.fire({
+        icon: "error",
+        title: "No se pudo archivar",
+        text: err.message,
+      });
+    }
+  }
+
+  async function handleRestore(target) {
+    try {
+      const response = await restoreInvitation(target.slug);
+      if (invitation?.slug === target.slug) {
+        setInvitation(response.invitation);
+      }
+      await fetchAdminOrders(savedToken, statusFilter, originFilter);
+      Swal.fire({
+        icon: "success",
+        title: "Borrador restaurado",
+        text: "Volvió a la bandeja de borradores.",
+      });
+    } catch (err) {
+      Swal.fire({
+        icon: "error",
+        title: "No se pudo restaurar",
+        text: err.message,
+      });
+    }
+  }
+
+  async function handlePurge(target) {
+    const result = await Swal.fire({
+      icon: "warning",
+      title:
+        target.status === "purging"
+          ? "¿Reintentar el borrado?"
+          : "¿Eliminar definitivamente este borrador?",
+      text: "Esta acción no se puede deshacer. Solo se eliminan borradores archivados, no pagados y sin confirmaciones vinculadas.",
+      showCancelButton: true,
+      confirmButtonText: "Eliminar definitivamente",
+      cancelButtonText: "Cancelar",
+      confirmButtonColor: "#b02a37",
+    });
+    if (!result.isConfirmed) return;
+
+    try {
+      await purgeArchivedInvitation(target.slug);
+      if (invitation?.slug === target.slug) {
+        setInvitation(null);
+        setSelectedSlug("");
+      }
+      await fetchAdminOrders(
+        savedToken,
+        statusFilter,
+        originFilter,
+        orderStatusFilter
+      );
+      Swal.fire({
+        icon: "success",
+        title: "Borrador eliminado",
+        text: "Se eliminaron sus datos y las fotos asociadas.",
+      });
+    } catch (err) {
+      Swal.fire({
+        icon: "error",
+        title: "No se pudo completar el borrado",
+        text: err.message,
+      });
+      await fetchAdminOrders(
+        savedToken,
+        statusFilter,
+        originFilter,
+        orderStatusFilter
+      );
+    }
+  }
+
+  async function handleOrderStatusChange(orderStatus) {
+    if (!invitation?.slug) return;
+    if (orderStatus === "closed") {
+      const result = await Swal.fire({
+        icon: "question",
+        title: "¿Cerrar el seguimiento de este pedido?",
+        text: "La invitación no se eliminará ni cambiará de estado.",
+        showCancelButton: true,
+        confirmButtonText: "Cerrar pedido",
+        cancelButtonText: "Seguir abierto",
+      });
+      if (!result.isConfirmed) return;
+    }
+
+    setUpdatingOrderStatus(true);
+    try {
+      const updated = await updateOrderStatus(invitation.slug, orderStatus);
+      setInvitation(updated);
+      await fetchAdminOrders(
+        savedToken,
+        statusFilter,
+        originFilter,
+        orderStatusFilter
+      );
+      Swal.fire({
+        icon: "success",
+        title: "Seguimiento actualizado",
+        timer: 1100,
+        showConfirmButton: false,
+      });
+    } catch (err) {
+      Swal.fire({
+        icon: "error",
+        title: "No se pudo actualizar el seguimiento",
+        text: err.message,
+      });
+    } finally {
+      setUpdatingOrderStatus(false);
+    }
+  }
+
   function copyHostPanelLink(inv) {
     if (!inv?.slug) return;
     const tokenPart = inv.hostToken ? `?token=${inv.hostToken}` : "";
@@ -267,7 +597,11 @@ export default function Dashboard() {
   const selectedWaUrl = invitation?.hostContact?.whatsapp
     ? buildClientWhatsAppUrl(
         invitation.hostContact.whatsapp,
-        `¡Hola ${invitation.hostContact?.name || ""}! Ya tenemos listo el demo de tu invitación (${
+        `¡Hola ${invitation.hostContact?.name || ""}! ${
+          invitation.status === "active"
+            ? "Ya está lista tu invitación"
+            : "Ya tenemos listo el demo de tu invitación"
+        } (${
           invitation.eventData?.title || invitation.slug
         }): ${window.location.origin}/${invitation.slug}`
       )
@@ -333,41 +667,124 @@ export default function Dashboard() {
             <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
               <div>
                 <h2 className="h5 mb-0">
-                  Bandeja de solicitudes ({ordersList.length})
+                  Bandeja de pedidos e invitaciones ({totalOrders})
                 </h2>
                 {loadingOrders && (
                   <small className="text-muted">Actualizando...</small>
                 )}
               </div>
 
-              <div className="btn-group btn-group-sm">
+              <div className="d-flex flex-wrap gap-1">
                 <button
                   type="button"
-                  className={`btn ${
+                  className={`btn btn-sm ${
                     statusFilter === "all" ? "btn-dark" : "btn-outline-dark"
                   }`}
-                  onClick={() => setStatusFilter("all")}
+                  onClick={() => {
+                    setStatusFilter("all");
+                    setCurrentPage(1);
+                  }}
                 >
                   Todas
                 </button>
                 <button
                   type="button"
-                  className={`btn ${
+                  className={`btn btn-sm ${
                     statusFilter === "draft" ? "btn-dark" : "btn-outline-dark"
                   }`}
-                  onClick={() => setStatusFilter("draft")}
+                  onClick={() => {
+                    setStatusFilter("draft");
+                    setCurrentPage(1);
+                  }}
                 >
                   Borradores
                 </button>
                 <button
                   type="button"
-                  className={`btn ${
+                  className={`btn btn-sm ${
                     statusFilter === "active" ? "btn-dark" : "btn-outline-dark"
                   }`}
-                  onClick={() => setStatusFilter("active")}
+                  onClick={() => {
+                    setStatusFilter("active");
+                    setCurrentPage(1);
+                  }}
                 >
                   Activas
                 </button>
+                <button
+                  type="button"
+                  className={`btn btn-sm ${
+                    statusFilter === "expired" ? "btn-dark" : "btn-outline-dark"
+                  }`}
+                  onClick={() => {
+                    setStatusFilter("expired");
+                    setCurrentPage(1);
+                  }}
+                >
+                  Finalizadas
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn-sm ${
+                    statusFilter === "archived"
+                      ? "btn-dark"
+                      : "btn-outline-dark"
+                  }`}
+                  onClick={() => {
+                    setStatusFilter("archived");
+                    setCurrentPage(1);
+                  }}
+                >
+                  Archivadas
+                </button>
+              </div>
+            </div>
+
+            <div className="row g-2 mb-3">
+              <div className="col-sm-6 col-md-4">
+                <label className="form-label small mb-1" htmlFor="origin-filter">
+                  Origen
+                </label>
+                <select
+                  id="origin-filter"
+                  className="form-select form-select-sm"
+                  value={originFilter}
+                  onChange={(e) => {
+                    setOriginFilter(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                >
+                  <option value="">Todos los orígenes</option>
+                  {Object.entries(ORIGIN_LABELS).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="col-sm-6 col-md-4">
+                <label
+                  className="form-label small mb-1"
+                  htmlFor="order-status-filter"
+                >
+                  Seguimiento del pedido
+                </label>
+                <select
+                  id="order-status-filter"
+                  className="form-select form-select-sm"
+                  value={orderStatusFilter}
+                  onChange={(e) => {
+                    setOrderStatusFilter(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                >
+                  <option value="">Todas las etapas</option>
+                  {Object.entries(ORDER_STATUS_LABELS).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
 
@@ -383,7 +800,9 @@ export default function Dashboard() {
                       <th>Evento</th>
                       <th>Cliente</th>
                       <th>WhatsApp</th>
-                      <th>Estado</th>
+                      <th>Origen</th>
+                      <th>Invitación</th>
+                      <th>Seguimiento</th>
                       <th className="text-end">Acciones</th>
                     </tr>
                   </thead>
@@ -418,14 +837,23 @@ export default function Dashboard() {
                             )}
                           </td>
                           <td>
+                            <span className="badge text-bg-light border text-dark">
+                              {getInvitationOriginLabel(item)}
+                            </span>
+                          </td>
+                          <td>
                             <span
-                              className={`badge ${
-                                item.status === "active"
-                                  ? "text-bg-success"
-                                  : "text-bg-warning text-dark"
-                              }`}
+                              className={`badge ${getInvitationStatusClass(
+                                item.status
+                              )}`}
                             >
-                              {item.status === "active" ? "Activa" : "Borrador"}
+                              {getInvitationStatusLabel(item.status)}
+                            </span>
+                          </td>
+                          <td>
+                            <span className="badge text-bg-light border text-dark">
+                              {ORDER_STATUS_LABELS[item.orderStatus] ||
+                                ORDER_STATUS_LABELS.unclassified}
                             </span>
                           </td>
                           <td className="text-end">
@@ -437,14 +865,56 @@ export default function Dashboard() {
                               >
                                 Ver ficha
                               </button>
-                              <Link
-                                to={`/panel/${item.slug}${
-                                  item.hostToken ? `?token=${item.hostToken}` : ""
-                                }`}
-                                className="btn btn-sm btn-outline-primary"
-                              >
-                                Panel cliente
-                              </Link>
+                              {item.status === "draft" && (
+                                <button
+                                  type="button"
+                                  className="btn btn-sm btn-outline-secondary"
+                                  onClick={() => handleArchive(item)}
+                                >
+                                  Archivar
+                                </button>
+                              )}
+                              {item.status === "archived" && (
+                                <>
+                                  <button
+                                    type="button"
+                                    className="btn btn-sm btn-outline-success"
+                                    onClick={() => handleRestore(item)}
+                                  >
+                                    Restaurar
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn btn-sm btn-outline-danger"
+                                    onClick={() => handlePurge(item)}
+                                  >
+                                    Eliminar definitivamente
+                                  </button>
+                                </>
+                              )}
+                              {item.status === "purging" && (
+                                <button
+                                  type="button"
+                                  className="btn btn-sm btn-outline-danger"
+                                  onClick={() => handlePurge(item)}
+                                >
+                                  Reintentar borrado
+                                </button>
+                              )}
+                              {["draft", "active", "expired"].includes(
+                                item.status
+                              ) && (
+                                <Link
+                                  to={`/panel/${item.slug}${
+                                    item.hostToken
+                                      ? `?token=${item.hostToken}`
+                                      : ""
+                                  }`}
+                                  className="btn btn-sm btn-outline-primary"
+                                >
+                                  Panel cliente
+                                </Link>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -452,6 +922,41 @@ export default function Dashboard() {
                     })}
                   </tbody>
                 </table>
+              </div>
+            )}
+            {totalOrders > ORDERS_PAGE_SIZE && (
+              <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+                <small className="text-muted">
+                  Mostrando {(currentPage - 1) * ORDERS_PAGE_SIZE + 1}–
+                  {Math.min(currentPage * ORDERS_PAGE_SIZE, totalOrders)} de{" "}
+                  {totalOrders}
+                </small>
+                <div className="d-flex align-items-center gap-2">
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-dark"
+                    disabled={currentPage <= 1 || loadingOrders}
+                    onClick={() => setCurrentPage((page) => page - 1)}
+                  >
+                    Anterior
+                  </button>
+                  <small>
+                    Página {currentPage} de{" "}
+                    {Math.max(1, Math.ceil(totalOrders / ORDERS_PAGE_SIZE))}
+                  </small>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-dark"
+                    disabled={
+                      currentPage >=
+                        Math.ceil(totalOrders / ORDERS_PAGE_SIZE) ||
+                      loadingOrders
+                    }
+                    onClick={() => setCurrentPage((page) => page + 1)}
+                  >
+                    Siguiente
+                  </button>
+                </div>
               </div>
             )}
           </div>
@@ -463,13 +968,14 @@ export default function Dashboard() {
             <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
               <div>
                 <span
-                  className={`badge me-2 ${
-                    invitation.status === "active"
-                      ? "text-bg-success"
-                      : "text-bg-warning text-dark"
-                  }`}
+                  className={`badge me-2 ${getInvitationStatusClass(
+                    invitation.status
+                  )}`}
                 >
-                  {invitation.status === "active" ? "Activa" : "Borrador"}
+                  {getInvitationStatusLabel(invitation.status)}
+                </span>
+                <span className="badge text-bg-light border text-dark me-2">
+                  {getInvitationOriginLabel(invitation)}
                 </span>
                 <strong>{invitation.eventData?.title || invitation.slug}</strong>{" "}
                 <span className="text-muted small">
@@ -478,17 +984,20 @@ export default function Dashboard() {
               </div>
 
               <div className="d-flex flex-wrap gap-2">
-                {selectedWaUrl && (
-                  <a
-                    href={selectedWaUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="btn btn-success btn-sm"
-                  >
-                    Enviar demo por WhatsApp
-                  </a>
-                )}
-                {invitation.status !== "active" && hasAdminToken && (
+                {selectedWaUrl &&
+                  ["draft", "active"].includes(invitation.status) && (
+                    <a
+                      href={selectedWaUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn btn-success btn-sm"
+                    >
+                      {invitation.status === "active"
+                        ? "Enviar invitación por WhatsApp"
+                        : "Enviar demo por WhatsApp"}
+                    </a>
+                  )}
+                {invitation.status === "draft" && hasAdminToken && (
                   <button
                     type="button"
                     className="btn btn-primary btn-sm"
@@ -498,18 +1007,133 @@ export default function Dashboard() {
                     {activating ? "Activando..." : "Activar tras pago"}
                   </button>
                 )}
-                <button
-                  type="button"
-                  className="btn btn-outline-secondary btn-sm"
-                  onClick={() => copyHostPanelLink(invitation)}
-                >
-                  Copiar link anfitrión
-                </button>
-                <Link to={`/${invitation.slug}`} className="btn btn-dark btn-sm">
-                  Abrir demo / invitación
-                </Link>
+                {invitation.status === "active" &&
+                  hasAdminToken &&
+                  !isDemoInvitation(invitation) && (
+                    <button
+                      type="button"
+                      className="btn btn-outline-secondary btn-sm"
+                      disabled={changingVisibility}
+                      onClick={() =>
+                        handleFinalizeInvitation(invitation.slug)
+                      }
+                    >
+                      {changingVisibility
+                        ? "Finalizando..."
+                        : "Finalizar invitación"}
+                    </button>
+                  )}
+                {invitation.status === "expired" &&
+                  hasAdminToken &&
+                  !isDemoInvitation(invitation) && (
+                    <button
+                      type="button"
+                      className="btn btn-outline-success btn-sm"
+                      disabled={changingVisibility}
+                      onClick={() =>
+                        handleReactivateInvitation(invitation.slug)
+                      }
+                    >
+                      {changingVisibility
+                        ? "Reactivando..."
+                        : "Reactivar invitación"}
+                    </button>
+                  )}
+                {invitation.status === "draft" && hasAdminToken && (
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary btn-sm"
+                    onClick={() => handleArchive(invitation)}
+                  >
+                    Archivar borrador
+                  </button>
+                )}
+                {invitation.status === "archived" && hasAdminToken && (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn-outline-success btn-sm"
+                      onClick={() => handleRestore(invitation)}
+                    >
+                      Restaurar borrador
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-outline-danger btn-sm"
+                      onClick={() => handlePurge(invitation)}
+                    >
+                      Eliminar definitivamente
+                    </button>
+                  </>
+                )}
+                {invitation.status === "purging" && hasAdminToken && (
+                  <button
+                    type="button"
+                    className="btn btn-outline-danger btn-sm"
+                    onClick={() => handlePurge(invitation)}
+                  >
+                    Reintentar borrado
+                  </button>
+                )}
+                {["draft", "active", "expired"].includes(
+                  invitation.status
+                ) && (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn-outline-secondary btn-sm"
+                      onClick={() => copyHostPanelLink(invitation)}
+                    >
+                      Copiar link anfitrión
+                    </button>
+                    {["draft", "active"].includes(invitation.status) && (
+                      <Link
+                        to={`/${invitation.slug}`}
+                        className="btn btn-dark btn-sm"
+                      >
+                        Abrir demo / invitación
+                      </Link>
+                    )}
+                  </>
+                )}
               </div>
             </div>
+
+            {hasAdminToken &&
+              !["test", "demo"].includes(invitation.origin) &&
+              !isDemoInvitation(invitation) &&
+              !["archived", "purging"].includes(invitation.status) && (
+                <div className="mt-3 pt-3 border-top">
+                  <label
+                    className="form-label small fw-semibold"
+                    htmlFor="order-status-control"
+                  >
+                    Seguimiento del pedido
+                  </label>
+                  <select
+                    id="order-status-control"
+                    className="form-select form-select-sm"
+                    value={
+                      ORDER_STATUS_LABELS[invitation.orderStatus]
+                        ? invitation.orderStatus
+                        : "unclassified"
+                    }
+                    disabled={updatingOrderStatus}
+                    onChange={(e) => handleOrderStatusChange(e.target.value)}
+                  >
+                    {getOrderStatusOptions(invitation).map((status) => (
+                      <option key={status} value={status}>
+                        {ORDER_STATUS_LABELS[status]}
+                      </option>
+                    ))}
+                  </select>
+                  <small className="text-muted">
+                    Este seguimiento describe el pedido y es independiente de si
+                    la invitación está en borrador o activa; cerrarlo no desactiva
+                    el enlace público.
+                  </small>
+                </div>
+              )}
 
             {(invitation.productionNotes?.musicReference ||
               invitation.productionNotes?.photosReference) && (
@@ -535,9 +1159,28 @@ export default function Dashboard() {
         )}
 
         {/* Crear borrador rápido */}
-        <div className="card border-0 shadow-sm p-4">
-          <h2 className="h5 mb-3">Crear borrador de prueba o cliente</h2>
-          <form onSubmit={handleCreateDraft}>
+        {hasAdminToken ? (
+          <div className="card border-0 shadow-sm p-4">
+            <h2 className="h5 mb-2">Crear borrador manual</h2>
+            <p className="small text-muted mb-3">
+              Elegí si es para un cliente o una prueba. Ambos quedan guardados en
+              la bandeja y podés archivarlos después.
+            </p>
+            <form onSubmit={handleCreateDraft}>
+            <div className="mb-3">
+              <label className="form-label" htmlFor="draft-origin">
+                Este borrador es para
+              </label>
+              <select
+                id="draft-origin"
+                className="form-select"
+                value={draftOrigin}
+                onChange={(e) => setDraftOrigin(e.target.value)}
+              >
+                <option value="manual-client">Un cliente</option>
+                <option value="test">Una prueba</option>
+              </select>
+            </div>
             <div className="row g-3 mb-3">
               <div className="col-md-4">
                 <label className="form-label">Slug *</label>
@@ -662,8 +1305,13 @@ export default function Dashboard() {
             >
               {creating ? "Creando borrador..." : "Crear borrador"}
             </button>
-          </form>
-        </div>
+            </form>
+          </div>
+        ) : (
+          <p className="text-muted small">
+            Ingresá la clave de administrador para crear borradores manuales.
+          </p>
+        )}
       </div>
     </div>
   );

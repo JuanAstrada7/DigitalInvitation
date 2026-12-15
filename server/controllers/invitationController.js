@@ -1,4 +1,5 @@
 import Invitation from '../models/Invitation.js';
+import Guest from '../models/Guest.js';
 import {
   deleteInvitationImage,
   storeInvitationImage,
@@ -25,6 +26,13 @@ function getInvitationPayload(req) {
   return payload;
 }
 
+function isDemoInvitation(invitation) {
+  return (
+    invitation.origin === 'demo' ||
+    String(invitation.slug || '').startsWith('demo-')
+  );
+}
+
 // Obtener una invitación por su slug (oculta hostToken y notas internas al público)
 export const getInvitationBySlug = async (req, res) => {
   const slug = req.params.slug.toLowerCase().trim();
@@ -34,14 +42,50 @@ export const getInvitationBySlug = async (req, res) => {
     return res.status(404).json({ message: 'Invitación no encontrada' });
   }
 
-  if (invitation.status === 'expired') {
+  if (
+    invitation.status === 'expired' ||
+    invitation.status === 'archived' ||
+    invitation.status === 'purging'
+  ) {
     return res.status(410).json({
-      message: 'Esta invitación ha expirado',
+      message:
+        invitation.status === 'purging'
+          ? 'Esta invitación está en proceso de eliminación'
+          : invitation.status === 'archived'
+          ? 'Esta invitación fue archivada'
+          : 'Esta invitación ha expirado',
       status: invitation.status,
     });
   }
 
   res.json(invitation);
+};
+
+export const getInvitationForHost = async (req, res) => {
+  const slug = req.params.slug.toLowerCase().trim();
+  const invitation =
+    req.invitation || (await Invitation.findOne({ slug }));
+
+  if (!invitation) {
+    return res.status(404).json({ message: 'Invitación no encontrada' });
+  }
+
+  if (
+    invitation.status === 'purging' ||
+    (invitation.status === 'archived' && !req.isAdmin)
+  ) {
+    return res.status(410).json({
+      message: 'Esta invitación ya no está disponible en el panel del cliente',
+      status: invitation.status,
+    });
+  }
+
+  const invitationData =
+    typeof invitation.toObject === 'function'
+      ? invitation.toObject()
+      : { ...invitation };
+  delete invitationData.hostToken;
+  return res.json(invitationData);
 };
 
 // Crear borrador público (el cliente arma su invitación antes de pagar)
@@ -93,11 +137,23 @@ export const createInvitation = async (req, res) => {
       ...(galleryFiles.length > 0 ? { galleryImages: savedGallery } : {}),
     };
 
+    const origin = req.isAdmin
+      ? ['manual-client', 'test'].includes(payload.origin)
+        ? payload.origin
+        : 'manual-client'
+      : 'web-request';
     const invitation = await Invitation.create({
       slug: normalizedSlug,
       templateId: templateId || 'Vintage',
       status: 'draft', // Siempre nace como borrador hasta el pago
       isPaid: false,
+      origin,
+      orderStatus:
+        origin === 'web-request'
+          ? 'new'
+          : origin === 'manual-client'
+          ? 'in_progress'
+          : 'not_applicable',
       hostContact,
       eventData: eventDataWithImages,
       productionNotes,
@@ -129,6 +185,11 @@ export const createInvitation = async (req, res) => {
   }
 };
 
+export const createAdminInvitation = (req, res) => {
+  req.isAdmin = true;
+  return createInvitation(req, res);
+};
+
 // Activar invitación tras confirmar el pago (solo Admin o Webhook)
 export const activateInvitation = async (req, res) => {
   try {
@@ -139,8 +200,17 @@ export const activateInvitation = async (req, res) => {
       return res.status(404).json({ message: 'Invitación no encontrada' });
     }
 
+    if (invitation.status === 'archived' || invitation.status === 'expired') {
+      return res.status(409).json({
+        message: 'No se puede activar una invitación archivada o vencida',
+      });
+    }
+
     invitation.status = 'active';
     invitation.isPaid = true;
+    if (!['test', 'demo'].includes(invitation.origin) && !isDemoInvitation(invitation)) {
+      invitation.orderStatus = 'completed';
+    }
     await invitation.save();
 
     res.json({
@@ -155,6 +225,276 @@ export const activateInvitation = async (req, res) => {
   }
 };
 
+export const expireInvitation = async (req, res) => {
+  try {
+    const slug = req.params.slug.toLowerCase().trim();
+    const invitation = await Invitation.findOne({ slug });
+
+    if (!invitation) {
+      return res.status(404).json({ message: 'Invitación no encontrada' });
+    }
+
+    if (invitation.status !== 'active' || isDemoInvitation(invitation)) {
+      return res.status(409).json({
+        message: 'Solo se pueden finalizar invitaciones activas que no sean demos',
+      });
+    }
+
+    invitation.status = 'expired';
+    await invitation.save();
+
+    return res.json({
+      message: 'Invitación finalizada; el enlace público quedó desactivado',
+      invitation,
+    });
+  } catch (error) {
+    console.error('Error al finalizar invitación:', error);
+    return res.status(500).json({
+      message: 'Error interno al finalizar la invitación',
+    });
+  }
+};
+
+export const reactivateInvitation = async (req, res) => {
+  try {
+    const slug = req.params.slug.toLowerCase().trim();
+    const invitation = await Invitation.findOne({ slug });
+
+    if (!invitation) {
+      return res.status(404).json({ message: 'Invitación no encontrada' });
+    }
+
+    if (invitation.status !== 'expired' || isDemoInvitation(invitation)) {
+      return res.status(409).json({
+        message: 'Solo se pueden reactivar invitaciones finalizadas que no sean demos',
+      });
+    }
+
+    invitation.status = 'active';
+    await invitation.save();
+
+    return res.json({
+      message: 'Invitación reactivada y disponible para compartir',
+      invitation,
+    });
+  } catch (error) {
+    console.error('Error al reactivar invitación:', error);
+    return res.status(500).json({
+      message: 'Error interno al reactivar la invitación',
+    });
+  }
+};
+
+export const archiveInvitation = async (req, res) => {
+  try {
+    const slug = req.params.slug.toLowerCase().trim();
+    const invitation = await Invitation.findOne({ slug });
+
+    if (!invitation) {
+      return res.status(404).json({ message: 'Invitación no encontrada' });
+    }
+
+    if (
+      invitation.status !== 'draft' ||
+      invitation.isPaid ||
+      isDemoInvitation(invitation)
+    ) {
+      return res.status(409).json({
+        message: 'Solo se pueden archivar borradores no pagados',
+      });
+    }
+
+    invitation.status = 'archived';
+    await invitation.save();
+
+    return res.json({
+      message: 'Borrador archivado correctamente',
+      invitation,
+    });
+  } catch (error) {
+    console.error('Error al archivar borrador:', error);
+    return res.status(500).json({ message: 'Error interno al archivar el borrador' });
+  }
+};
+
+export const restoreInvitation = async (req, res) => {
+  try {
+    const slug = req.params.slug.toLowerCase().trim();
+    const invitation = await Invitation.findOne({ slug });
+
+    if (!invitation) {
+      return res.status(404).json({ message: 'Invitación no encontrada' });
+    }
+
+    if (
+      invitation.status !== 'archived' ||
+      invitation.isPaid ||
+      isDemoInvitation(invitation)
+    ) {
+      return res.status(409).json({
+        message: 'Solo se pueden restaurar borradores archivados no pagados',
+      });
+    }
+
+    invitation.status = 'draft';
+    invitation.isPaid = false;
+    await invitation.save();
+
+    return res.json({
+      message: 'Borrador restaurado correctamente',
+      invitation,
+    });
+  } catch (error) {
+    console.error('Error al restaurar borrador:', error);
+    return res.status(500).json({ message: 'Error interno al restaurar el borrador' });
+  }
+};
+
+export const purgeArchivedInvitation = async (req, res) => {
+  try {
+    const slug = req.params.slug.toLowerCase().trim();
+    const invitation = await Invitation.findOne({ slug });
+
+    if (!invitation) {
+      return res.status(404).json({ message: 'Invitación no encontrada' });
+    }
+
+    if (
+      !['archived', 'purging'].includes(invitation.status) ||
+      invitation.isPaid ||
+      isDemoInvitation(invitation)
+    ) {
+      return res.status(409).json({
+        message: 'Solo se pueden eliminar borradores archivados y no pagados',
+      });
+    }
+
+    const guestCount = await Guest.countDocuments({
+      invitationId: invitation._id,
+    });
+    if (guestCount > 0) {
+      return res.status(409).json({
+        message:
+          'No se puede eliminar: esta invitación tiene confirmaciones de invitados asociadas',
+      });
+    }
+
+    let invitationToPurge = invitation;
+    if (invitation.status === 'archived') {
+      invitationToPurge = await Invitation.findOneAndUpdate(
+        { _id: invitation._id, status: 'archived' },
+        { $set: { status: 'purging' } },
+        { new: true }
+      );
+      if (!invitationToPurge) {
+        return res.status(409).json({
+          message: 'El borrador cambió de estado. Actualizá la bandeja e intentá otra vez.',
+        });
+      }
+    }
+
+    const imageUrls = [
+      invitationToPurge.eventData?.coverImage,
+      ...(invitationToPurge.eventData?.galleryImages || []).map((image) =>
+        typeof image === 'string' ? image : image?.url
+      ),
+    ];
+    const imageIds = [
+      ...new Set(
+        imageUrls
+          .map((url) =>
+            String(url || '').match(/\/api\/images\/([a-f\d]{24})(?:[?#].*)?$/i)?.[1]
+          )
+          .filter(Boolean)
+      ),
+    ];
+
+    try {
+      for (const imageId of imageIds) {
+        await deleteInvitationImage(imageId);
+      }
+    } catch (error) {
+      console.error(`No se pudieron eliminar todas las imágenes de ${slug}:`, error);
+      return res.status(500).json({
+        message:
+          'El borrado quedó pendiente por un error al limpiar las fotos. Podés reintentarlo desde Archivadas.',
+      });
+    }
+
+    const deletion = await Invitation.deleteOne({
+      _id: invitationToPurge._id,
+      status: 'purging',
+    });
+    if (deletion.deletedCount !== 1) {
+      return res.status(409).json({
+        message: 'No se pudo completar el borrado. Actualizá la bandeja e intentá otra vez.',
+      });
+    }
+
+    return res.json({ message: 'Borrador eliminado permanentemente' });
+  } catch (error) {
+    console.error('Error al eliminar borrador archivado:', error);
+    return res.status(500).json({
+      message: 'Error interno al eliminar el borrador archivado',
+    });
+  }
+};
+
+export const updateOrderStatus = async (req, res) => {
+  try {
+    const slug = req.params.slug.toLowerCase().trim();
+    const { orderStatus } = req.body;
+    const validStatuses = [
+      'new',
+      'in_progress',
+      'demo_sent',
+      'awaiting_payment',
+      'completed',
+      'closed',
+      'unclassified',
+    ];
+
+    if (!validStatuses.includes(orderStatus)) {
+      return res.status(400).json({ message: 'Estado de seguimiento inválido' });
+    }
+
+    const invitation = await Invitation.findOne({ slug });
+    if (!invitation) {
+      return res.status(404).json({ message: 'Invitación no encontrada' });
+    }
+
+    if (
+      invitation.origin === 'test' ||
+      isDemoInvitation(invitation)
+    ) {
+      return res.status(409).json({
+        message: 'Las pruebas y demos no llevan seguimiento de pedido',
+      });
+    }
+
+    if (['archived', 'purging'].includes(invitation.status)) {
+      return res.status(409).json({
+        message: 'No se puede cambiar el seguimiento de una invitación archivada',
+      });
+    }
+
+    if (orderStatus === 'completed' && invitation.status !== 'active') {
+      return res.status(409).json({
+        message: 'El pedido se marca como completado al activar la invitación',
+      });
+    }
+
+    invitation.orderStatus = orderStatus;
+    await invitation.save();
+    return res.json(invitation);
+  } catch (error) {
+    console.error('Error al actualizar seguimiento del pedido:', error);
+    return res.status(500).json({
+      message: 'Error interno al actualizar el seguimiento del pedido',
+    });
+  }
+};
+
 // Actualizar datos de una invitación (Anfitrión con su token o Admin)
 export const updateInvitation = async (req, res) => {
   try {
@@ -163,6 +503,16 @@ export const updateInvitation = async (req, res) => {
 
     if (!invitation) {
       return res.status(404).json({ message: 'Invitación no encontrada' });
+    }
+
+    if (
+      req.isAdmin &&
+      (req.body.status !== undefined || req.body.isPaid !== undefined)
+    ) {
+      return res.status(400).json({
+        message:
+          'El estado de publicación y el pago se modifican desde las acciones del ciclo de vida',
+      });
     }
 
     const {
@@ -176,12 +526,6 @@ export const updateInvitation = async (req, res) => {
 
     if (templateId !== undefined) invitation.templateId = templateId;
     if (hostContact !== undefined) invitation.hostContact = hostContact;
-
-    // Solo el admin general puede cambiar status o isPaid manualmente
-    if (req.isAdmin) {
-      if (req.body.status !== undefined) invitation.status = req.body.status;
-      if (req.body.isPaid !== undefined) invitation.isPaid = Boolean(req.body.isPaid);
-    }
 
     if (eventData && typeof eventData === 'object') {
       const currentEventData =
@@ -222,17 +566,74 @@ export const updateInvitation = async (req, res) => {
 // Listar todas las invitaciones y solicitudes (solo Admin)
 export const listInvitations = async (req, res) => {
   try {
-    const { status } = req.query;
-    const filter = {};
-    if (status && ['draft', 'active', 'expired'].includes(status)) {
-      filter.status = status;
+    const { status, origin, orderStatus } = req.query;
+    const filter = { status: { $nin: ['archived', 'purging'] } };
+    const combinedFilters = [];
+    if (['draft', 'active', 'expired', 'archived'].includes(status)) {
+      filter.status =
+        status === 'archived'
+          ? { $in: ['archived', 'purging'] }
+          : status;
+    }
+    if (
+      origin &&
+      ['web-request', 'manual-client', 'test', 'demo', 'unclassified'].includes(origin)
+    ) {
+      if (origin === 'unclassified') {
+        combinedFilters.push({
+          $or: [{ origin: 'unclassified' }, { origin: { $exists: false } }],
+        });
+      } else if (origin === 'demo') {
+        combinedFilters.push({
+          $or: [{ origin: 'demo' }, { slug: /^demo-/ }],
+        });
+      } else {
+        filter.origin = origin;
+      }
+    }
+    if (
+      orderStatus &&
+      [
+        'new',
+        'in_progress',
+        'demo_sent',
+        'awaiting_payment',
+        'completed',
+        'closed',
+        'not_applicable',
+        'unclassified',
+      ].includes(orderStatus)
+    ) {
+      if (orderStatus === 'unclassified') {
+        combinedFilters.push({
+          $or: [
+            { orderStatus: 'unclassified' },
+            { orderStatus: { $exists: false } },
+          ],
+        });
+      } else {
+        filter.orderStatus = orderStatus;
+      }
+    }
+    if (combinedFilters.length > 0) {
+      filter.$and = combinedFilters;
     }
 
+    const requestedPage = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const pageSize = Math.min(
+      50,
+      Math.max(1, Number.parseInt(req.query.pageSize, 10) || 25)
+    );
+    const total = await Invitation.countDocuments(filter);
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+    const page = Math.min(requestedPage, totalPages);
     const invitations = await Invitation.find(filter)
-      .sort({ createdAt: -1 })
+      .sort({ createdAt: -1, _id: -1 })
+      .skip((page - 1) * pageSize)
+      .limit(pageSize)
       .lean();
 
-    return res.json(invitations);
+    return res.json({ items: invitations, page, pageSize, total });
   } catch (error) {
     console.error('Error al listar invitaciones:', error);
     return res.status(500).json({

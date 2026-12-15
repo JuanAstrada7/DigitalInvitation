@@ -66,8 +66,18 @@ export function getInvitationBySlug(slug) {
   return request(`/api/invitations/${encodeURIComponent(cleanSlug)}`);
 }
 
-// Público: crea la invitación como borrador ('draft') antes de pagar
-export function createInvitation(payload, images = null) {
+export function getInvitationForHost(slug, token = "") {
+  const cleanSlug = String(slug || "").trim().toLowerCase();
+  return request(
+    `/api/invitations/${encodeURIComponent(cleanSlug)}/manage`,
+    {
+      requiresAuth: true,
+      hostToken: token,
+    }
+  );
+}
+
+function createInvitationRequest(path, payload, images, requiresAuth = false) {
   const galleryFiles = images?.galleryImages || [];
   if (images?.coverImage || galleryFiles.length > 0) {
     const body = new FormData();
@@ -79,16 +89,33 @@ export function createInvitation(payload, images = null) {
       body.append("galleryImages", file, file.name);
     });
 
-    return request("/api/invitations", {
+    return request(path, {
       method: "POST",
       body,
+      requiresAuth,
     });
   }
 
-  return request("/api/invitations", {
+  return request(path, {
     method: "POST",
     body: JSON.stringify(payload),
+    requiresAuth,
   });
+}
+
+// Público: crea la invitación como borrador ('draft') antes de pagar
+export function createInvitation(payload, images = null) {
+  return createInvitationRequest("/api/invitations", payload, images);
+}
+
+// Protegido: crea un borrador manual desde el panel de administración
+export function createAdminInvitation(payload, images = null) {
+  return createInvitationRequest(
+    "/api/invitations/admin",
+    payload,
+    images,
+    true
+  );
 }
 
 export function getPublicAssetUrl(url) {
@@ -107,6 +134,58 @@ export function activateInvitation(slug) {
     method: "PATCH",
     requiresAuth: true,
   });
+}
+
+export function expireInvitation(slug) {
+  const cleanSlug = String(slug || "").trim().toLowerCase();
+  return request(`/api/invitations/${encodeURIComponent(cleanSlug)}/expire`, {
+    method: "PATCH",
+    requiresAuth: true,
+  });
+}
+
+export function reactivateInvitation(slug) {
+  const cleanSlug = String(slug || "").trim().toLowerCase();
+  return request(`/api/invitations/${encodeURIComponent(cleanSlug)}/reactivate`, {
+    method: "PATCH",
+    requiresAuth: true,
+  });
+}
+
+export function archiveInvitation(slug) {
+  const cleanSlug = String(slug || "").trim().toLowerCase();
+  return request(`/api/invitations/${encodeURIComponent(cleanSlug)}/archive`, {
+    method: "PATCH",
+    requiresAuth: true,
+  });
+}
+
+export function restoreInvitation(slug) {
+  const cleanSlug = String(slug || "").trim().toLowerCase();
+  return request(`/api/invitations/${encodeURIComponent(cleanSlug)}/restore`, {
+    method: "PATCH",
+    requiresAuth: true,
+  });
+}
+
+export function purgeArchivedInvitation(slug) {
+  const cleanSlug = String(slug || "").trim().toLowerCase();
+  return request(`/api/invitations/${encodeURIComponent(cleanSlug)}`, {
+    method: "DELETE",
+    requiresAuth: true,
+  });
+}
+
+export function updateOrderStatus(slug, orderStatus) {
+  const cleanSlug = String(slug || "").trim().toLowerCase();
+  return request(
+    `/api/invitations/${encodeURIComponent(cleanSlug)}/order-status`,
+    {
+      method: "PATCH",
+      requiresAuth: true,
+      body: JSON.stringify({ orderStatus }),
+    }
+  );
 }
 
 // Actualiza datos de la invitación (requiere hostToken o ADMIN_TOKEN)
@@ -164,8 +243,21 @@ export function getGuestsExportUrl(slug, token = "") {
 export { API_URL };
 
 // Protegido: lista solicitudes e invitaciones (requiere ADMIN_TOKEN)
-export function listInvitations(status = "", adminToken = "") {
-  const query = status ? `?status=${encodeURIComponent(status)}` : "";
+export function listInvitations(
+  status = "",
+  adminToken = "",
+  origin = "",
+  orderStatus = "",
+  page = 1,
+  pageSize = 25
+) {
+  const queryParams = new URLSearchParams();
+  if (status) queryParams.set("status", status);
+  if (origin) queryParams.set("origin", origin);
+  if (orderStatus) queryParams.set("orderStatus", orderStatus);
+  queryParams.set("page", String(page));
+  queryParams.set("pageSize", String(pageSize));
+  const query = queryParams.toString() ? `?${queryParams.toString()}` : "";
   const activeToken = (adminToken || getAdminToken()).trim();
 
   return request(`/api/invitations${query}`, {

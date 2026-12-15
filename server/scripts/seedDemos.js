@@ -468,7 +468,7 @@ async function run() {
   for (const item of DEMO_INVITATIONS) {
     await Invitation.findOneAndUpdate(
       { slug: item.slug },
-      { $set: item },
+      { $set: { ...item, origin: "demo", orderStatus: "not_applicable" } },
       { upsert: true, new: true }
     );
   }
