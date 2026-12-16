@@ -33,6 +33,10 @@ jobs:
         working-directory: client
         run: npm run build
 
+      - name: Install server dependencies
+        working-directory: server
+        run: npm ci
+
       - name: Install Playwright Chromium
         working-directory: client
         run: npx playwright install --with-deps chromium
@@ -40,10 +44,6 @@ jobs:
       - name: Run E2E smoke tests
         working-directory: client
         run: npm run test:e2e
-
-      - name: Install server dependencies
-        working-directory: server
-        run: npm ci
 
       - name: Run server tests
         working-directory: server

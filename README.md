@@ -69,7 +69,9 @@ npm test
 
 ## Pruebas E2E y CI
 
-Las pruebas de interfaz usan Playwright y Chromium:
+Las pruebas de interfaz usan Playwright y Chromium, y levantan la API contra
+una instancia de MongoDB efímera y aislada. La primera ejecución descarga el
+binario de prueba de MongoDB; no usa `MONGO_URI` ni los datos locales:
 
 ```powershell
 Set-Location client
@@ -79,6 +81,34 @@ npm run test:e2e
 
 El workflow de GitHub Actions en `.github/workflows/ci.yml` ejecuta lint,
 build, pruebas E2E y pruebas del servidor en cada push y pull request.
+
+La API emite logs JSON por stdout con identificador de solicitud, ruta sin
+query string, método, estado HTTP y duración. Los errores centrales incluyen
+ese identificador en la respuesta para facilitar su correlación. La retención
+permanente y las alertas se configuran más adelante en el servicio de hosting.
+
+## Ensayar backup y restauración de MongoDB
+
+Los scripts de `server/scripts` usan MongoDB Database Tools (`mongodump` y
+`mongorestore`). Instalá esas herramientas y verificá que estén en `PATH`.
+No guardan la URI ni imprimen credenciales en el resumen.
+
+Para generar un archivo comprimido, definí `MONGO_URI` en la sesión de
+PowerShell y ejecutá:
+
+```powershell
+Set-Location server
+.\scripts\backupMongo.ps1
+```
+
+Para ensayar restauración, usá primero una URI que apunte a una base de datos
+aislada. Sin `-DropExisting`, la restauración no reemplaza las colecciones
+existentes. Para reemplazarlas, se exige explícitamente `-DropExisting` y
+`ALLOW_MONGO_RESTORE=YES`; no ejecutes esa opción contra una base con datos que
+quieras conservar.
+
+El script no se ejecutó en este entorno porque `mongodump`/`mongorestore` no
+están instalados. Las copias locales se excluyen de Git mediante `.gitignore`.
 
 ## Flujo funcional
 

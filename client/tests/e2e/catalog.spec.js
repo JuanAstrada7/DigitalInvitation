@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 test("catalog loads and filters available models", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/", { waitUntil: "domcontentloaded" });
 
   await expect(
     page.getByRole("heading", { name: "Una invitación que da ganas de abrir y compartir" })
@@ -13,26 +13,10 @@ test("catalog loads and filters available models", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Ver demo en vivo" }).first()).toBeVisible();
 });
 
-test("request form submits a draft request", async ({ page }) => {
-  await page.route("**/api/invitations", async (route) => {
-    if (route.request().method() === "POST") {
-      await route.fulfill({
-        status: 201,
-        contentType: "application/json",
-        body: JSON.stringify({
-          message: "Borrador creado correctamente",
-          invitation: {
-            slug: "boda-prueba-1234",
-            status: "draft",
-          },
-        }),
-      });
-      return;
-    }
-    await route.continue();
-  });
-
-  await page.goto("/solicitar");
+test("request, manual activation, RSVP, and host panel use the real API", async ({
+  page,
+}) => {
+  await page.goto("/solicitar", { waitUntil: "domcontentloaded" });
   await page
     .getByRole("textbox", { name: "Ej. Nos Casamos • Camila & Tomás" })
     .fill("Boda de prueba");
@@ -45,10 +29,59 @@ test("request form submits a draft request", async ({ page }) => {
   await page
     .getByRole("textbox", { name: "Ej. 351 123 4567" })
     .fill("3511234567");
+
+  const createResponsePromise = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/invitations") &&
+      response.request().method() === "POST"
+  );
   await page.getByRole("button", { name: "Enviar solicitud para armar mi demo" }).click();
 
+  const createResponse = await createResponsePromise;
+  expect(createResponse.status()).toBe(201);
+  expect(createResponse.headers()["x-request-id"]).toBeTruthy();
+  const { invitation } = await createResponse.json();
+  expect(invitation.status).toBe("draft");
+
   await expect(page.getByText("Solicitud registrada")).toBeVisible();
-  await expect(page.getByText(/boda-prueba-\d+/)).toBeVisible();
+  await expect(page.getByText(invitation.slug)).toBeVisible();
+
+  const activationResponse = await page.request.patch(
+    `http://127.0.0.1:4001/api/invitations/${invitation.slug}/activate`,
+    {
+      headers: {
+        Authorization: "Bearer e2e-only-admin-token",
+      },
+    }
+  );
+  expect(activationResponse.status()).toBe(200);
+
+  await page.goto(`/${invitation.slug}`, { waitUntil: "domcontentloaded" });
+  await expect(
+    page.getByRole("heading", { name: "Boda de prueba" }).first()
+  ).toBeVisible();
+  await page.getByRole("textbox", { name: "Ej. Juan Pérez" }).fill("Invitado E2E");
+  await page.getByRole("button", { name: "Enviar confirmación" }).click();
+  await expect(page.getByText("¡Confirmación enviada!")).toBeVisible();
+  await page.getByRole("button", { name: "OK" }).click();
+
+  const duplicateResponse = await page.request.post(
+    "http://127.0.0.1:4001/api/guests",
+    {
+      data: {
+        slug: invitation.slug,
+        fullName: "Invitado E2E",
+        attending: true,
+        companions: 0,
+      },
+    }
+  );
+  expect(duplicateResponse.status()).toBe(409);
+
+  await page.goto(`/panel/${invitation.slug}#token=${invitation.hostToken}`, {
+    waitUntil: "domcontentloaded",
+  });
+  await expect(page.getByText("Invitado E2E")).toBeVisible();
 });
 
 test("public active invitation loads RSVP and rejects demo RSVP submission", async ({
@@ -79,7 +112,7 @@ test("public active invitation loads RSVP and rejects demo RSVP submission", asy
     });
   });
 
-  await page.goto("/demo-vintage-boda");
+  await page.goto("/demo-vintage-boda", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: "Tenés una invitación" })).toBeVisible();
   await page.getByRole("button", { name: "Abrir invitación" }).click();
   await expect(page.getByRole("heading", { name: "Boda Vintage" }).last()).toBeVisible();
