@@ -7,6 +7,7 @@ test("catalog loads and filters available models", async ({ page }) => {
     page.getByRole("heading", { name: "Una invitación que da ganas de abrir y compartir" })
   ).toBeVisible();
   await expect(page.getByRole("heading", { name: "Elegí tu estilo" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Preguntas frecuentes" })).toBeVisible();
   await expect(
     page.getByRole("navigation").getByRole("img", {
       name: "Chin Chin Digital Invitaciones",
@@ -14,6 +15,11 @@ test("catalog loads and filters available models", async ({ page }) => {
   ).toHaveAttribute("src", "/assets/brand/Logo2.png");
   await expect(page.getByRole("navigation").getByRole("link", { name: "Panel" }))
     .toHaveCount(0);
+  await expect(
+    page.locator(".catalog-navbar").getByRole("link", {
+      name: "Preguntas frecuentes",
+    })
+  ).toHaveAttribute("href", "#preguntas-frecuentes");
 
   await page.getByRole("button", { name: "Casamientos" }).click();
   await expect(page.getByText(/\d+ modelos disponibles/)).toBeVisible();
@@ -26,6 +32,37 @@ test("catalog loads and filters available models", async ({ page }) => {
     .getByRole("link", { name: "Chin Chin Digital Invitaciones" })
     .click();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+
+  const firstFaqQuestion = page.getByText("¿Qué incluye cada invitación?");
+  await firstFaqQuestion.click();
+  await expect(
+    page.getByText(/Las opciones varían según el modelo/)
+  ).toBeVisible();
+  await expect(
+    page.getByRole("contentinfo").getByText(/Chin Chin Digital\. Todos los derechos/)
+  ).toBeVisible();
+});
+
+test("mobile navigation exposes section links in a collapsible menu", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+
+  const nav = page.locator(".catalog-navbar");
+  const menuToggle = nav.getByRole("button", {
+    name: "Abrir menú de navegación",
+  });
+  const mobileMenu = nav.locator("#catalog-mobile-menu");
+
+  await expect(menuToggle).toBeVisible();
+  await expect(mobileMenu).toBeHidden();
+  await menuToggle.click();
+  await expect(mobileMenu).toBeVisible();
+
+  await mobileMenu.getByRole("link", { name: "Preguntas frecuentes" }).click();
+  await expect(page).toHaveURL(/#preguntas-frecuentes$/);
+  await expect(mobileMenu).toBeHidden();
 });
 
 test("request, manual activation, RSVP, and host panel use the real API", async ({

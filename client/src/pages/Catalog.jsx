@@ -83,6 +83,12 @@ function ModelCoverPreview({ model }) {
 
 export default function Catalog() {
   const [selectedCategory, setSelectedCategory] = useState("all");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const whatsappContactUrl = buildWhatsAppOrderUrl({
+    modelName: "A definir",
+    categoryLabel: "Consulta general",
+  });
 
   const filteredModels =
     selectedCategory === "all"
@@ -91,12 +97,15 @@ export default function Catalog() {
 
   return (
     <div className="app-surface catalog-page">
-      <nav className="navbar navbar-expand-lg bg-white py-2 sticky-top catalog-navbar">
+      <nav className="navbar navbar-expand-md bg-white py-2 sticky-top catalog-navbar">
         <div className="container">
           <Link
             className="navbar-brand"
             to="/"
-            onClick={() => window.scrollTo({ top: 0, left: 0, behavior: "smooth" })}
+            onClick={() => {
+              setMobileMenuOpen(false);
+              window.scrollTo({ top: 0, left: 0, behavior: "smooth" });
+            }}
           >
             <img
               src="/assets/brand/Logo2.png"
@@ -104,16 +113,55 @@ export default function Catalog() {
               className="catalog-navbar__logo"
             />
           </Link>
-          <div className="d-flex align-items-center gap-2">
-            <a href="#modelos" className="nav-link d-none d-md-inline">
-              Modelos
-            </a>
-            <a href="#como-funciona" className="nav-link d-none d-md-inline">
-              Cómo funciona
-            </a>
+          <div className="catalog-navbar__actions d-flex align-items-center gap-2">
+            <div className="d-none d-md-flex align-items-center gap-2">
+              <a href="#modelos" className="nav-link">
+                Modelos
+              </a>
+              <a href="#como-funciona" className="nav-link">
+                Cómo funciona
+              </a>
+              <a href="#preguntas-frecuentes" className="nav-link">
+                Preguntas frecuentes
+              </a>
+            </div>
             <Link to="/solicitar" className="btn btn-primary btn-sm">
               Empezar
             </Link>
+            <button
+              type="button"
+              className="catalog-navbar__toggle d-md-none"
+              aria-label={
+                mobileMenuOpen
+                  ? "Cerrar menú de navegación"
+                  : "Abrir menú de navegación"
+              }
+              aria-expanded={mobileMenuOpen}
+              aria-controls="catalog-mobile-menu"
+              onClick={() => setMobileMenuOpen((open) => !open)}
+            >
+              <span aria-hidden="true" />
+              <span aria-hidden="true" />
+              <span aria-hidden="true" />
+            </button>
+          </div>
+          <div
+            id="catalog-mobile-menu"
+            className="catalog-navbar__mobile-menu d-md-none"
+            hidden={!mobileMenuOpen}
+          >
+            <a href="#modelos" onClick={() => setMobileMenuOpen(false)}>
+              Modelos
+            </a>
+            <a href="#como-funciona" onClick={() => setMobileMenuOpen(false)}>
+              Cómo funciona
+            </a>
+            <a
+              href="#preguntas-frecuentes"
+              onClick={() => setMobileMenuOpen(false)}
+            >
+              Preguntas frecuentes
+            </a>
           </div>
         </div>
       </nav>
@@ -338,6 +386,59 @@ export default function Catalog() {
           </div>
         </section>
 
+        <section
+          id="preguntas-frecuentes"
+          className="catalog-faq mt-5"
+          aria-labelledby="catalog-faq-title"
+        >
+          <div className="catalog-process__heading text-center mb-4">
+            <span className="catalog-section-kicker">Antes de empezar</span>
+            <h2 id="catalog-faq-title" className="catalog-section-title mb-2">
+              Preguntas frecuentes
+            </h2>
+          </div>
+          <div className="catalog-faq__list">
+            <details className="catalog-faq__item">
+              <summary>¿Qué incluye cada invitación?</summary>
+              <p className="catalog-faq__answer">
+                Las opciones varían según el modelo. En cada ficha podés revisar
+                sus características y abrir un demo antes de solicitarlo.
+              </p>
+            </details>
+            <details className="catalog-faq__item">
+              <summary>¿Cómo solicito mi invitación?</summary>
+              <p className="catalog-faq__answer">
+                Elegí un modelo y completá el formulario con los datos del
+                evento. La solicitud queda como borrador; después revisamos la
+                información y te contactamos por WhatsApp.
+              </p>
+            </details>
+            <details className="catalog-faq__item">
+              <summary>¿Puedo revisar el demo antes de pagar?</summary>
+              <p className="catalog-faq__answer">
+                Sí. Nos comunicamos para coordinar los detalles y compartirte
+                una vista previa personalizada antes del pago.
+              </p>
+            </details>
+            <details className="catalog-faq__item">
+              <summary>¿Cuándo pueden confirmar asistencia mis invitados?</summary>
+              <p className="catalog-faq__answer">
+                La confirmación se habilita cuando la invitación está activa.
+                Desde entonces, tus invitados pueden responder en el enlace
+                público.
+              </p>
+            </details>
+            <details className="catalog-faq__item">
+              <summary>¿Qué puedo hacer desde el panel del anfitrión?</summary>
+              <p className="catalog-faq__answer">
+                Con el acceso de tu evento podés consultar confirmaciones,
+                registrar pagos de tarjeta y actualizar los datos. El modelo y
+                el diseño no se modifican desde ese panel.
+              </p>
+            </details>
+          </div>
+        </section>
+
         <section className="catalog-cta mt-4 p-4 p-md-5 text-center">
           <span className="catalog-section-kicker">¿Tenés dudas?</span>
           <h2 className="h4 fw-bold mb-2">
@@ -366,6 +467,31 @@ export default function Catalog() {
           </div>
         </section>
       </main>
+      <footer className="catalog-footer">
+        <div className="container d-flex flex-column flex-md-row justify-content-between align-items-center gap-3">
+          <span className="catalog-footer__brand">Chin Chin Digital</span>
+          <nav
+            className="catalog-footer__links d-flex flex-wrap justify-content-center gap-3"
+            aria-label="Navegación del pie de página"
+          >
+            <a href="#modelos">Modelos</a>
+            <a href="#como-funciona">Cómo funciona</a>
+            <a href="#preguntas-frecuentes">Preguntas frecuentes</a>
+          </nav>
+          <a
+            className="catalog-footer__contact"
+            href={whatsappContactUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Contacto por WhatsApp
+          </a>
+          <small className="catalog-footer__copyright">
+            © {new Date().getFullYear()} Chin Chin Digital. Todos los derechos
+            reservados.
+          </small>
+        </div>
+      </footer>
     </div>
   );
 }
