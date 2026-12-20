@@ -7,10 +7,25 @@ test("catalog loads and filters available models", async ({ page }) => {
     page.getByRole("heading", { name: "Una invitación que da ganas de abrir y compartir" })
   ).toBeVisible();
   await expect(page.getByRole("heading", { name: "Elegí tu estilo" })).toBeVisible();
+  await expect(
+    page.getByRole("navigation").getByRole("img", {
+      name: "Chin Chin Digital Invitaciones",
+    })
+  ).toHaveAttribute("src", "/assets/brand/Logo2.png");
+  await expect(page.getByRole("navigation").getByRole("link", { name: "Panel" }))
+    .toHaveCount(0);
 
   await page.getByRole("button", { name: "Casamientos" }).click();
   await expect(page.getByText(/\d+ modelos disponibles/)).toBeVisible();
   await expect(page.getByRole("link", { name: "Ver demo en vivo" }).first()).toBeVisible();
+
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await page
+    .getByRole("navigation")
+    .getByRole("link", { name: "Chin Chin Digital Invitaciones" })
+    .click();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 });
 
 test("request, manual activation, RSVP, and host panel use the real API", async ({

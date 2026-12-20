@@ -93,8 +93,16 @@ export default function Catalog() {
     <div className="app-surface catalog-page">
       <nav className="navbar navbar-expand-lg bg-white py-2 sticky-top catalog-navbar">
         <div className="container">
-          <Link className="navbar-brand fw-bold" to="/">
-            Invitaciones Digitales
+          <Link
+            className="navbar-brand"
+            to="/"
+            onClick={() => window.scrollTo({ top: 0, left: 0, behavior: "smooth" })}
+          >
+            <img
+              src="/assets/brand/Logo2.png"
+              alt="Chin Chin Digital Invitaciones"
+              className="catalog-navbar__logo"
+            />
           </Link>
           <div className="d-flex align-items-center gap-2">
             <a href="#modelos" className="nav-link d-none d-md-inline">
@@ -103,9 +111,6 @@ export default function Catalog() {
             <a href="#como-funciona" className="nav-link d-none d-md-inline">
               Cómo funciona
             </a>
-            <Link to="/dashboard" className="btn btn-outline-secondary btn-sm">
-              Panel
-            </Link>
             <Link to="/solicitar" className="btn btn-primary btn-sm">
               Empezar
             </Link>
