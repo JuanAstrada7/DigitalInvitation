@@ -369,6 +369,98 @@ const DEMO_INVITATIONS = [
 
   // --- CUMPLEAÑOS ---
   {
+    slug: "demo-aventura-cumple",
+    templateId: "Celestial",
+    status: "active",
+    isPaid: true,
+    hostContact: {
+      name: "Demo Aventura",
+      whatsapp: "5493510000000",
+      email: "demo-aventura@example.com",
+    },
+    eventData: {
+      eventType: "birthday",
+      title: "¡El cumple de Mateo!",
+      hosts: ["Mateo"],
+      eventDate: "2027-10-17T16:00:00.000Z",
+      rsvpDeadline: "2027-10-03T23:59:59.000Z",
+      dressCode: "Disfraz favorito o ropa cómoda",
+      musicUrl: SECOND_AUDIO,
+      coverImage: "/assets/demos/cumple/aventura-cover.webp",
+      cardBackgroundImage: "/assets/demos/cumple/aventura-card-bg.webp",
+      galleryImages: [
+        "/assets/demos/cumple/aventura-1.webp",
+        "/assets/demos/cumple/aventura-2.webp",
+        "/assets/demos/cumple/aventura-3.webp",
+      ],
+      welcomeMessage:
+        "¡Te espero para vivir una aventura increíble y celebrar juntos!",
+      cardPrice: 0,
+    },
+    locations: {
+      party: {
+        title: "Salón de Aventuras",
+        address: "Av. Rafael Núñez 4000, Córdoba",
+        mapUrl: "https://maps.google.com/?q=Av+Rafael+Nunez+4000+Cordoba",
+        time: "16:00 hs",
+      },
+    },
+    giftRegistry: {
+      enabled: false,
+      message: "",
+      bankName: "",
+      alias: "",
+      cbu: "",
+      holderName: "",
+    },
+  },
+  {
+    slug: "demo-princesas-cumple",
+    templateId: "Festive",
+    status: "active",
+    isPaid: true,
+    hostContact: {
+      name: "Demo Princesas",
+      whatsapp: "5493510000000",
+      email: "demo-princesas@example.com",
+    },
+    eventData: {
+      eventType: "birthday",
+      title: "¡El cumple de Valentina!",
+      hosts: ["Valentina"],
+      eventDate: "2027-11-14T16:00:00.000Z",
+      rsvpDeadline: "2027-10-31T23:59:59.000Z",
+      dressCode: "Elegante o disfraz de cuento",
+      musicUrl: DEFAULT_AUDIO,
+      coverImage: "/assets/demos/cumple/princesas-cover.webp",
+      cardBackgroundImage: "/assets/demos/cumple/princesas-card-bg.webp",
+      galleryImages: [
+        "/assets/demos/cumple/princesas-1.webp",
+        "/assets/demos/cumple/princesas-2.webp",
+        "/assets/demos/cumple/princesas-3.webp",
+      ],
+      welcomeMessage:
+        "¡Te invito a celebrar conmigo un día mágico lleno de alegría!",
+      cardPrice: 0,
+    },
+    locations: {
+      party: {
+        title: "Salón Reino Mágico",
+        address: "Av. Rafael Núñez 4200, Córdoba",
+        mapUrl: "https://maps.google.com/?q=Av+Rafael+Nunez+4200+Cordoba",
+        time: "16:00 hs",
+      },
+    },
+    giftRegistry: {
+      enabled: false,
+      message: "",
+      bankName: "",
+      alias: "",
+      cbu: "",
+      holderName: "",
+    },
+  },
+  {
     slug: "demo-party-cumple",
     templateId: "Party",
     status: "active",
@@ -464,15 +556,30 @@ async function run() {
   if (!process.env.MONGO_URI) {
     throw new Error("Falta MONGO_URI en el archivo .env");
   }
+  const requestedSlugs = new Set(process.argv.slice(2));
+  const demosToSeed = requestedSlugs.size
+    ? DEMO_INVITATIONS.filter((item) => requestedSlugs.has(item.slug))
+    : DEMO_INVITATIONS;
+
+  if (requestedSlugs.size && demosToSeed.length !== requestedSlugs.size) {
+    const seededSlugs = new Set(demosToSeed.map((item) => item.slug));
+    const unknownSlugs = [...requestedSlugs].filter(
+      (slug) => !seededSlugs.has(slug)
+    );
+    throw new Error(`Demos desconocidas: ${unknownSlugs.join(", ")}`);
+  }
+
   await mongoose.connect(process.env.MONGO_URI);
-  for (const item of DEMO_INVITATIONS) {
+  for (const item of demosToSeed) {
     await Invitation.findOneAndUpdate(
       { slug: item.slug },
       { $set: { ...item, origin: "demo", orderStatus: "not_applicable" } },
       { upsert: true, new: true }
     );
   }
-  console.log("Todas las invitaciones demo se cargaron y actualizaron ok.");
+  console.log(
+    `${demosToSeed.length} invitación(es) demo cargada(s) y actualizada(s) ok.`
+  );
   await mongoose.disconnect();
 }
 

@@ -62,7 +62,7 @@ function isDemoInvitation(invitation) {
 export const getInvitationBySlug = async (req, res) => {
   const slug = req.params.slug.toLowerCase().trim();
   const invitation = await Invitation.findOne({ slug }).select(
-    'slug status templateId eventData.eventType eventData.title eventData.hosts eventData.eventDate eventData.dressCode eventData.musicUrl eventData.coverImage eventData.galleryImages eventData.welcomeMessage locations giftRegistry'
+    'slug status templateId eventData.eventType eventData.title eventData.hosts eventData.eventDate eventData.dressCode eventData.musicUrl eventData.coverImage eventData.cardBackgroundImage eventData.galleryImages eventData.welcomeMessage locations giftRegistry'
   );
 
   if (!invitation) {
@@ -97,6 +97,7 @@ export const getInvitationBySlug = async (req, res) => {
       dressCode: invitation.eventData?.dressCode,
       musicUrl: invitation.eventData?.musicUrl,
       coverImage: invitation.eventData?.coverImage,
+      cardBackgroundImage: invitation.eventData?.cardBackgroundImage,
       galleryImages: invitation.eventData?.galleryImages,
       welcomeMessage: invitation.eventData?.welcomeMessage,
     },

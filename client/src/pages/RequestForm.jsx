@@ -260,6 +260,7 @@ export default function RequestForm() {
         welcomeMessage: welcomeMessage.trim(),
         musicUrl: hasDirectMp3 ? trimmedMusicReference : "",
         coverImage: coverSource === "model" ? selectedModel.coverImage : "",
+        cardBackgroundImage: selectedModel.cardBackgroundImage || "",
         galleryImages: [],
       },
       productionNotes: {

@@ -63,6 +63,7 @@ const invitationSchema = new mongoose.Schema(
       dressCode: { type: String, default: 'Elegante' },
       musicUrl: { type: String, default: '' },
       coverImage: { type: String, default: '' },
+      cardBackgroundImage: { type: String, default: '' },
       galleryImages: [{ type: String }],
       welcomeMessage: { type: String, default: '' },
       cardPrice: { type: Number, default: 0, min: 0 }, // Valor de referencia de la tarjeta

@@ -440,6 +440,16 @@ body {
   );
 }
 
+.inv-view.inv-card-background .card {
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.94)),
+    var(--inv-card-background-image);
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+  isolation: isolate;
+}
+
 .invitation-section--music audio {
   margin-top: 0.5rem;
 }

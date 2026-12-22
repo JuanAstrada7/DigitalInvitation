@@ -278,6 +278,10 @@ export default function InvitationView() {
     getPublicAssetUrl(eventData.coverImage) ||
     firstGalleryUrl.trim() ||
     (demoCatalogMatch?.coverImage || "").trim();
+  const cardBackgroundUrl = getPublicAssetUrl(
+    eventData.cardBackgroundImage ||
+      (demoCatalogMatch?.cardBackgroundImage || "").trim()
+  );
   const galleryImages = Array.isArray(eventData.galleryImages)
     ? eventData.galleryImages.map((image) =>
         typeof image === "string"
@@ -317,7 +321,17 @@ export default function InvitationView() {
   };
 
   return (
-    <div className={`inv-view ${theme.themeClass || ""}`} style={theme.pageStyle}>
+    <div
+      className={`inv-view ${theme.themeClass || ""} ${
+        cardBackgroundUrl ? "inv-card-background" : ""
+      }`}
+      style={{
+        ...theme.pageStyle,
+        "--inv-card-background-image": cardBackgroundUrl
+          ? `url("${cardBackgroundUrl.replace(/"/g, "%22")}")`
+          : "none",
+      }}
+    >
       {isDemo && (
         <div
           className="bg-dark text-white py-2 px-3 border-bottom border-secondary sticky-top"
