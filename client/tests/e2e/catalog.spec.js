@@ -65,6 +65,38 @@ test("mobile navigation exposes section links in a collapsible menu", async ({
   await expect(mobileMenu).toBeHidden();
 });
 
+test("catalog opens an on-demand interactive model preview", async ({
+  page,
+}) => {
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await expect(page.locator(".model-preview-dialog iframe")).toHaveCount(0);
+
+  const previewTrigger = page.getByRole("button", {
+    name: "Explorar demo interactiva de Vintage Romance",
+    exact: true,
+  });
+  await previewTrigger.scrollIntoViewIfNeeded();
+  await previewTrigger.click();
+
+  const dialog = page.getByRole("dialog", {
+    name: "Vista previa de Vintage Romance",
+  });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator("iframe")).toHaveAttribute(
+    "src",
+    "/demo-vintage-boda?preview=1"
+  );
+  await expect(dialog.locator("iframe")).toHaveAttribute(
+    "title",
+    "Invitación interactiva: Vintage Romance"
+  );
+
+  await dialog.getByRole("button", {
+    name: "Cerrar vista previa de Vintage Romance",
+  }).click();
+  await expect(dialog).toBeHidden();
+});
+
 test("request, manual activation, RSVP, and host panel use the real API", async ({
   page,
 }) => {
@@ -150,12 +182,79 @@ test("public active invitation loads RSVP and rejects demo RSVP submission", asy
         eventData: {
           eventType: "wedding",
           title: "Boda Vintage",
-          hosts: ["Ana & Martín"],
+          hosts: ["Ana", "Martín"],
           eventDate: "2027-06-20T18:30:00.000Z",
           dressCode: "Elegante",
           welcomeMessage: "Bienvenidos",
-          musicUrl: "",
-          coverImage: "",
+          musicUrl: "/mock-audio.mp3",
+          coverImage: "/assets/demos/bodas/vintage-cover.webp",
+          galleryImages: [],
+          cardPrice: 12500,
+        },
+        locations: {},
+        giftRegistry: { enabled: false },
+      }),
+    });
+  });
+
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/demo-vintage-boda", { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("heading", { name: "Tenés una invitación" })).toBeVisible();
+  await page.getByRole("button", { name: "Abrir invitación" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Boda Vintage", level: 1 })
+  ).toBeVisible();
+  await expect(page.locator(".invitation-cover__monogram")).toHaveText("A · M");
+  const musicPlayer = page.locator(".invitation-music-player");
+  await expect(musicPlayer).toHaveCSS("position", "fixed");
+  await expect(musicPlayer).toHaveCSS("top", "64px");
+  await expect(
+    page.getByRole("button", { name: "Abrir controles de música" })
+  ).toBeVisible();
+  expect(
+    await musicPlayer.evaluate((element) => element.getBoundingClientRect().width)
+  ).toBeLessThan(160);
+  await page
+    .getByRole("button", { name: "Abrir controles de música" })
+    .click();
+  await expect(page.locator(".invitation-music-player audio")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Minimizar controles de música" })
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Minimizar controles de música" })
+    .click();
+  await expect(page.locator(".invitation-music-player audio")).toBeHidden();
+  await expect(page.locator(".invitation-card-price__amount")).toContainText(
+    "12.500"
+  );
+  await expect(page.locator(".invitation-thank-you")).toContainText(
+    "Gracias por acompañarnos"
+  );
+  await expect(
+    page.getByRole("button", { name: "Envío desactivado en la demo" })
+  ).toBeVisible();
+});
+
+test("YouTube Music playlist URLs embed on demand", async ({
+  page,
+}) => {
+  await page.route("**/api/invitations/demo-aventura-cumple", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        slug: "demo-aventura-cumple",
+        status: "active",
+        templateId: "Celestial",
+        eventData: {
+          eventType: "birthday",
+          title: "¡El cumple de Mateo!",
+          hosts: ["Mateo"],
+          eventDate: "2027-10-17T16:00:00.000Z",
+          musicUrl:
+            "https://music.youtube.com/playlist?list=PLKvnVo47YXIMXMwbOVekzYjT_zkcB84as&si=RAUCTyOT9RHkqRPO&drli=1",
+          coverImage: "/assets/demos/cumple/aventura-cover.webp",
           galleryImages: [],
         },
         locations: {},
@@ -164,11 +263,18 @@ test("public active invitation loads RSVP and rejects demo RSVP submission", asy
     });
   });
 
-  await page.goto("/demo-vintage-boda", { waitUntil: "domcontentloaded" });
-  await expect(page.getByRole("heading", { name: "Tenés una invitación" })).toBeVisible();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/demo-aventura-cumple", { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "Abrir invitación" }).click();
-  await expect(page.getByRole("heading", { name: "Boda Vintage" }).last()).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Envío desactivado en la demo" })
+    page.getByRole("heading", { name: "¡El cumple de Mateo!", level: 1 })
   ).toBeVisible();
+  await page.getByRole("button", { name: "Abrir controles de música" }).click();
+  await expect(
+    page.getByTitle("Lista de reproducción de YouTube Music")
+  ).toHaveAttribute(
+    "src",
+    "https://www.youtube-nocookie.com/embed/videoseries?list=PLKvnVo47YXIMXMwbOVekzYjT_zkcB84as"
+  );
+  await expect(page.locator(".invitation-music-player audio")).toHaveCount(0);
 });

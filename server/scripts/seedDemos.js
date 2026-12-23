@@ -9,10 +9,10 @@ const __dirname = path.dirname(__filename);
 
 dotenv.config({ path: path.resolve(__dirname, "../.env") });
 
-const DEFAULT_AUDIO =
-  "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3";
-const SECOND_AUDIO =
-  "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3";
+const CASAMIENTO_AUDIO = "/assets/demos/music/casamiento.mp3";
+const CUMPLEANOS_AUDIO = "/assets/demos/music/cumpleanos.mp3";
+const PRINCESAS_AUDIO = "/assets/demos/music/princesas.mp3";
+const SPIDERMAN_AUDIO = "/assets/demos/music/spiderman.mp3";
 
 const DEMO_INVITATIONS = [
   // --- CASAMIENTOS ---
@@ -33,7 +33,7 @@ const DEMO_INVITATIONS = [
       eventDate: "2027-04-18T20:00:00.000Z",
       rsvpDeadline: "2027-03-20T23:59:59.000Z",
       dressCode: "Elegante",
-      musicUrl: DEFAULT_AUDIO,
+      musicUrl: CASAMIENTO_AUDIO,
       coverImage: "/assets/demos/bodas/vintage-cover.webp",
       galleryImages: [
         "/assets/demos/bodas/vintage-1.webp",
@@ -85,7 +85,7 @@ const DEMO_INVITATIONS = [
       eventDate: "2027-05-10T19:30:00.000Z",
       rsvpDeadline: "2027-04-15T23:59:59.000Z",
       dressCode: "Formal / Elegante",
-      musicUrl: SECOND_AUDIO,
+      musicUrl: CASAMIENTO_AUDIO,
       coverImage: "/assets/demos/bodas/minimalist-cover.webp",
       galleryImages: [
         "/assets/demos/bodas/minimalist-1.webp",
@@ -136,7 +136,7 @@ const DEMO_INVITATIONS = [
       eventDate: "2027-03-27T17:30:00.000Z",
       rsvpDeadline: "2027-02-25T23:59:59.000Z",
       dressCode: "Campestre chic",
-      musicUrl: DEFAULT_AUDIO,
+      musicUrl: CASAMIENTO_AUDIO,
       coverImage: "/assets/demos/bodas/botanical-cover.webp",
       galleryImages: [
         "/assets/demos/bodas/botanical-1.webp",
@@ -189,7 +189,7 @@ const DEMO_INVITATIONS = [
       eventDate: "2027-06-12T21:00:00.000Z",
       rsvpDeadline: "2027-05-15T23:59:59.000Z",
       dressCode: "Elegante sport",
-      musicUrl: SECOND_AUDIO,
+      musicUrl: CUMPLEANOS_AUDIO,
       coverImage: "/assets/demos/quince/festive-cover.webp",
       galleryImages: [
         "/assets/demos/quince/festive-1.webp",
@@ -234,7 +234,7 @@ const DEMO_INVITATIONS = [
       eventDate: "2027-07-03T21:30:00.000Z",
       rsvpDeadline: "2027-06-05T23:59:59.000Z",
       dressCode: "Gala / Noche",
-      musicUrl: DEFAULT_AUDIO,
+      musicUrl: CUMPLEANOS_AUDIO,
       coverImage: "/assets/demos/quince/glam-cover.webp",
       galleryImages: [
         "/assets/demos/quince/glam-1.webp",
@@ -281,7 +281,7 @@ const DEMO_INVITATIONS = [
       eventDate: "2027-09-19T11:00:00.000Z",
       rsvpDeadline: "2027-08-25T23:59:59.000Z",
       dressCode: "Clásico",
-      musicUrl: DEFAULT_AUDIO,
+      musicUrl: CASAMIENTO_AUDIO,
       coverImage: "/assets/demos/comunion/classic-cover.webp",
       galleryImages: [
         "/assets/demos/comunion/classic-1.webp",
@@ -332,7 +332,7 @@ const DEMO_INVITATIONS = [
       eventDate: "2027-10-09T12:00:00.000Z",
       rsvpDeadline: "2027-09-15T23:59:59.000Z",
       dressCode: "Casual elegante",
-      musicUrl: SECOND_AUDIO,
+      musicUrl: CASAMIENTO_AUDIO,
       coverImage: "/assets/demos/comunion/celestial-cover.webp",
       galleryImages: [
         "/assets/demos/comunion/celestial-1.webp",
@@ -385,7 +385,7 @@ const DEMO_INVITATIONS = [
       eventDate: "2027-10-17T16:00:00.000Z",
       rsvpDeadline: "2027-10-03T23:59:59.000Z",
       dressCode: "Disfraz favorito o ropa cómoda",
-      musicUrl: SECOND_AUDIO,
+      musicUrl: SPIDERMAN_AUDIO,
       coverImage: "/assets/demos/cumple/aventura-cover.webp",
       cardBackgroundImage: "/assets/demos/cumple/aventura-card-bg.webp",
       galleryImages: [
@@ -431,7 +431,7 @@ const DEMO_INVITATIONS = [
       eventDate: "2027-11-14T16:00:00.000Z",
       rsvpDeadline: "2027-10-31T23:59:59.000Z",
       dressCode: "Elegante o disfraz de cuento",
-      musicUrl: DEFAULT_AUDIO,
+      musicUrl: PRINCESAS_AUDIO,
       coverImage: "/assets/demos/cumple/princesas-cover.webp",
       cardBackgroundImage: "/assets/demos/cumple/princesas-card-bg.webp",
       galleryImages: [
@@ -477,7 +477,7 @@ const DEMO_INVITATIONS = [
       eventDate: "2027-02-20T21:00:00.000Z",
       rsvpDeadline: "2027-01-30T23:59:59.000Z",
       dressCode: "Libre / Fiesta",
-      musicUrl: SECOND_AUDIO,
+      musicUrl: CUMPLEANOS_AUDIO,
       coverImage: "/assets/demos/cumple/party-cover.webp",
       galleryImages: [
         "/assets/demos/cumple/party-1.webp",
@@ -522,7 +522,7 @@ const DEMO_INVITATIONS = [
       eventDate: "2027-08-14T20:30:00.000Z",
       rsvpDeadline: "2027-07-25T23:59:59.000Z",
       dressCode: "Smart casual",
-      musicUrl: DEFAULT_AUDIO,
+      musicUrl: CUMPLEANOS_AUDIO,
       coverImage: "/assets/demos/cumple/minimalist-cover.webp",
       galleryImages: [
         "/assets/demos/cumple/minimalist-1.webp",

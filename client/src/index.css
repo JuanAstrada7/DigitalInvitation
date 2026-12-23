@@ -38,6 +38,10 @@ body {
 .inv-theme-minimalist {
   background-color: #faf9f6;
   color: #1f2933;
+  background-image:
+    linear-gradient(rgba(31, 41, 51, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(31, 41, 51, 0.025) 1px, transparent 1px);
+  background-size: 36px 36px;
 }
 .inv-theme-minimalist .card {
   border-radius: 0;
@@ -49,6 +53,9 @@ body {
 .inv-theme-classic {
   background-color: #f4efe6;
   color: #2c241b;
+  background-image:
+    radial-gradient(ellipse at 8% 8%, rgba(128, 99, 68, 0.1), transparent 30rem),
+    radial-gradient(ellipse at 92% 78%, rgba(128, 99, 68, 0.07), transparent 34rem);
 }
 .inv-theme-classic h1,
 .inv-theme-classic h2 {
@@ -60,6 +67,11 @@ body {
 .inv-theme-festive {
   background-color: #fff5f7;
   color: #2b192e;
+  background-image:
+    radial-gradient(circle at 8% 12%, rgba(190, 24, 93, 0.08) 0 2px, transparent 3px),
+    radial-gradient(circle at 92% 32%, rgba(190, 24, 93, 0.06) 0 3px, transparent 4px),
+    radial-gradient(ellipse at 100% 100%, rgba(244, 114, 182, 0.1), transparent 30rem);
+  background-size: 48px 48px, 64px 64px, auto;
 }
 .inv-theme-festive h1,
 .inv-theme-festive h2 {
@@ -71,6 +83,14 @@ body {
   background-color: #efe7d6;
   color: #3b2d1f;
   font-family: "Cormorant Garamond", Georgia, serif;
+  background-image:
+    radial-gradient(ellipse at 0% 0%, rgba(140, 109, 70, 0.1), transparent 28rem),
+    repeating-linear-gradient(
+      135deg,
+      transparent 0 34px,
+      rgba(140, 109, 70, 0.025) 35px,
+      transparent 36px 70px
+    );
 }
 .inv-theme-vintage h1,
 .inv-theme-vintage h2 {
@@ -86,6 +106,9 @@ body {
 .inv-theme-botanical {
   background-color: #eff5f0;
   color: #1f3526;
+  background-image:
+    radial-gradient(ellipse at 0% 12%, rgba(31, 81, 50, 0.1), transparent 30rem),
+    radial-gradient(ellipse at 100% 86%, rgba(91, 135, 96, 0.08), transparent 32rem);
 }
 .inv-theme-botanical h1,
 .inv-theme-botanical h2 {
@@ -100,6 +123,9 @@ body {
 .inv-theme-glam {
   background-color: #18141c;
   color: #f8f4fb;
+  background-image:
+    radial-gradient(ellipse at 8% 0%, rgba(217, 119, 6, 0.13), transparent 28rem),
+    radial-gradient(ellipse at 100% 78%, rgba(190, 24, 93, 0.09), transparent 30rem);
 }
 .inv-theme-glam h1,
 .inv-theme-glam h2 {
@@ -115,6 +141,10 @@ body {
 .inv-theme-celestial {
   background-color: #f2f7fc;
   color: #1e3246;
+  background-image:
+    radial-gradient(circle, rgba(29, 78, 216, 0.1) 1px, transparent 1.5px),
+    radial-gradient(ellipse at 90% 5%, rgba(96, 165, 250, 0.1), transparent 30rem);
+  background-size: 34px 34px, auto;
 }
 .inv-theme-celestial .card {
   border-color: rgba(29, 78, 216, 0.16);
@@ -124,6 +154,11 @@ body {
 .inv-theme-party {
   background-color: #fff8eb;
   color: #291d0e;
+  background-image:
+    radial-gradient(circle at 10% 12%, rgba(169, 83, 11, 0.08) 0 3px, transparent 4px),
+    radial-gradient(circle at 92% 28%, rgba(217, 119, 6, 0.09) 0 2px, transparent 3px),
+    radial-gradient(ellipse at 50% 100%, rgba(245, 158, 11, 0.08), transparent 32rem);
+  background-size: 52px 52px, 68px 68px, auto;
 }
 .inv-theme-party h1,
 .inv-theme-party h2 {
@@ -395,6 +430,74 @@ body {
   line-height: 0.98;
 }
 
+.invitation-cover__monogram {
+  display: grid;
+  width: 3.8rem;
+  height: 3.8rem;
+  flex: 0 0 auto;
+  place-items: center;
+  margin-bottom: 1.25rem;
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.28);
+  color: #fff;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 0.92rem;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-shadow: 0 1px 5px rgba(0, 0, 0, 0.45);
+  box-shadow:
+    inset 0 0 0 3px rgba(255, 255, 255, 0.14),
+    0 0.5rem 1.25rem rgba(0, 0, 0, 0.2);
+}
+
+.inv-theme-minimalist .invitation-cover__monogram {
+  border-radius: 0.15rem;
+  background: rgba(31, 41, 51, 0.5);
+  font-family: inherit;
+  letter-spacing: 0.14em;
+}
+
+.inv-theme-classic .invitation-cover__monogram,
+.inv-theme-vintage .invitation-cover__monogram {
+  border: 3px double rgba(255, 255, 255, 0.9);
+  outline: 1px solid rgba(255, 255, 255, 0.45);
+  outline-offset: 3px;
+}
+
+.inv-theme-botanical .invitation-cover__monogram {
+  border-radius: 50% 50% 0.45rem 50%;
+  background: rgba(31, 81, 50, 0.4);
+}
+
+.inv-theme-festive .invitation-cover__monogram {
+  border-radius: 1rem 0.35rem 1rem 0.35rem;
+  background: rgba(190, 24, 93, 0.38);
+}
+
+.inv-theme-glam .invitation-cover__monogram {
+  border-color: #f1d28c;
+  background: rgba(24, 20, 28, 0.58);
+  color: #ffe8ad;
+  box-shadow:
+    inset 0 0 0 3px rgba(241, 210, 140, 0.14),
+    0 0 1.5rem rgba(217, 119, 6, 0.3);
+}
+
+.inv-theme-celestial .invitation-cover__monogram {
+  border-color: rgba(226, 242, 255, 0.95);
+  background: rgba(30, 50, 70, 0.36);
+  box-shadow:
+    inset 0 0 0 3px rgba(226, 242, 255, 0.14),
+    0 0 1.5rem rgba(147, 197, 253, 0.32);
+}
+
+.inv-theme-party .invitation-cover__monogram {
+  border-radius: 1rem 0.35rem 1rem 0.35rem;
+  background: rgba(41, 29, 14, 0.42);
+  transform: rotate(-4deg);
+}
+
 .invitation-cover__date {
   letter-spacing: 0.12em;
   opacity: 0.92;
@@ -438,6 +541,189 @@ body {
     rgba(255, 255, 255, 0.14),
     transparent 48%
   );
+}
+
+.invitation-music-player {
+  position: fixed;
+  z-index: 1020;
+  right: calc(0.75rem + env(safe-area-inset-right, 0px));
+  top: calc(0.75rem + env(safe-area-inset-top, 0px));
+  width: max-content;
+  max-width: calc(100vw - 1.5rem);
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #1f2933;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.invitation-music-player--below-topbar {
+  top: calc(4rem + env(safe-area-inset-top, 0px));
+}
+
+.invitation-music-player.is-expanded {
+  width: min(18rem, calc(100vw - 1.5rem));
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--inv-border-color, rgba(31, 41, 51, 0.16));
+  border-radius: 0.9rem;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 0.75rem 2rem rgba(15, 23, 42, 0.2);
+  backdrop-filter: blur(12px);
+}
+
+.invitation-music-player__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.invitation-music-player__label {
+  display: block;
+  color: var(--inv-accent, #1f2933);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.invitation-music-player__toggle {
+  display: inline-flex;
+  min-height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--inv-border-color, rgba(31, 41, 51, 0.2));
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.96);
+  color: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  box-shadow: 0 0.25rem 0.75rem rgba(15, 23, 42, 0.14);
+  cursor: pointer;
+}
+
+.invitation-music-player__toggle:focus-visible {
+  outline: 3px solid var(--inv-accent, #2563eb);
+  outline-offset: 3px;
+}
+
+.invitation-music-player.is-expanded .invitation-music-player__toggle {
+  width: 2rem;
+  min-height: 2rem;
+  flex: 0 0 auto;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 1.2rem;
+  line-height: 1;
+  box-shadow: none;
+}
+
+.invitation-music-player__controls:not([hidden]) {
+  margin-top: 0.35rem;
+}
+
+.invitation-music-player audio {
+  display: block;
+  width: 100%;
+  height: 2.25rem;
+}
+
+.invitation-music-player__youtube {
+  display: block;
+  width: 100%;
+  height: 10rem;
+  border: 0;
+  border-radius: 0.6rem;
+  background: #000;
+}
+
+.invitation-music-player__error {
+  color: #9f1239;
+  font-size: 0.75rem;
+}
+
+.inv-theme-glam .invitation-music-player {
+  border-color: rgba(217, 119, 6, 0.45);
+  background: rgba(34, 28, 41, 0.96);
+  color: #f8f4fb;
+}
+
+.inv-theme-glam .invitation-music-player:not(.is-expanded)
+  .invitation-music-player__toggle {
+  border-color: rgba(217, 119, 6, 0.55);
+  background: rgba(34, 28, 41, 0.96);
+}
+
+.inv-theme-glam .invitation-music-player__label {
+  color: #f4cf82;
+}
+
+.invitation-card-price__amount {
+  color: var(--inv-accent);
+  font-size: clamp(2rem, 6vw, 2.75rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.invitation-thank-you {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 1.5rem;
+  padding: clamp(2.5rem, 7vw, 4rem) 1.5rem;
+  border: 1px solid var(--inv-border-color);
+  border-radius: var(--inv-card-radius);
+  background: rgba(255, 255, 255, 0.78);
+  box-shadow: var(--inv-card-shadow);
+  text-align: center;
+}
+
+.invitation-thank-you__monogram {
+  display: grid;
+  width: 3.25rem;
+  height: 3.25rem;
+  place-items: center;
+  margin-bottom: 1.25rem;
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  border-radius: 50%;
+  background: var(--inv-accent);
+  color: #fff;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  box-shadow: 0 0.5rem 1.25rem rgba(15, 23, 42, 0.15);
+}
+
+.invitation-thank-you__eyebrow {
+  color: var(--inv-accent);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+}
+
+.invitation-thank-you__title {
+  margin-bottom: 0.5rem;
+  color: var(--inv-accent);
+  font-family: inherit;
+  font-size: clamp(1.5rem, 5vw, 2.15rem);
+}
+
+.invitation-thank-you__message {
+  max-width: 32rem;
+  margin-bottom: 1.25rem;
+  color: inherit;
+  opacity: 0.78;
+}
+
+.invitation-thank-you__signature {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.2rem;
+  font-style: italic;
 }
 
 .inv-view.inv-card-background .card {
@@ -548,6 +834,85 @@ body {
   line-height: 1;
 }
 
+.model-preview-dialog {
+  display: none;
+  width: min(96vw, 31rem);
+  height: min(92dvh, 56rem);
+  max-width: none;
+  max-height: none;
+  flex-direction: column;
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 1rem;
+  background: #fff;
+  color: #1f2937;
+  box-shadow: 0 1.5rem 4rem rgba(0, 0, 0, 0.3);
+}
+
+.model-preview-dialog[open] {
+  display: flex;
+}
+
+.model-preview-dialog::backdrop {
+  background: rgba(7, 10, 16, 0.78);
+  backdrop-filter: blur(4px);
+}
+
+.model-preview-dialog__header {
+  display: flex;
+  min-height: 4.25rem;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.65rem 0.85rem 0.65rem 1rem;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.model-preview-dialog__title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.model-preview-dialog__actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.model-preview-dialog__close {
+  display: grid;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid #d1d5db;
+  border-radius: 50%;
+  background: #fff;
+  color: #1f2937;
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.model-preview-dialog__close:focus-visible,
+.catalog-preview__device-button:focus-visible {
+  outline: 3px solid #2563eb;
+  outline-offset: 3px;
+}
+
+.model-preview-dialog__frame {
+  width: 100%;
+  min-height: 0;
+  flex: 1 1 auto;
+  border: 0;
+  background: #faf9f6;
+}
+
 .action-icon {
   display: inline-block;
   width: 1em;
@@ -598,6 +963,21 @@ body {
   border-radius: 1.25rem;
   background-color: #17171b;
   box-shadow: 0 12px 26px rgba(15, 23, 42, 0.28);
+}
+
+.catalog-preview__device-button {
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 1.4rem;
+  background: transparent;
+  line-height: 0;
+  cursor: pointer;
+  transition: transform 0.2s ease;
+}
+
+.catalog-preview__device-button:hover {
+  transform: translateY(-3px);
 }
 
 .catalog-preview__device::before {
@@ -684,6 +1064,7 @@ body {
   color: var(--catalog-muted);
   font-size: 0.68rem;
   font-weight: 600;
+  pointer-events: none;
 }
 
 .catalog-model-card__features li:not(.catalog-model-card__more-features)::before {

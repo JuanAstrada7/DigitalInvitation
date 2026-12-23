@@ -337,11 +337,13 @@ test('public invitation responses expose only fields needed by the invitation pa
         cardBackgroundImage: '/assets/demos/cumple/card-background.webp',
         galleryImages: ['/api/images/gallery'],
         welcomeMessage: 'Welcome',
+        cardPrice: 100,
       },
       locations: { ceremony: { address: 'Public address' } },
       giftRegistry: { enabled: true, alias: 'public-alias' },
     });
-    assert.doesNotMatch(selectedFields, /hostContact|hostToken|orderStatus|isPaid|productionNotes|cardPrice/);
+    assert.doesNotMatch(selectedFields, /hostContact|hostToken|orderStatus|isPaid|productionNotes/);
+    assert.match(selectedFields, /eventData\.cardPrice/);
   } finally {
     Invitation.findOne = originalFindOne;
   }

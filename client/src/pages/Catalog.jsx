@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   CATALOG_MODELS,
@@ -11,7 +11,7 @@ const HERO_PREVIEW_MODELS = ["wedding", "quinceanera", "communion"]
   .map((eventType) => CATALOG_MODELS.find((model) => model.eventType === eventType))
   .filter(Boolean);
 
-function ModelCoverPreview({ model }) {
+function ModelCoverPreview({ model, onPreview }) {
   const [imgFailed, setImgFailed] = useState(false);
   const showImage = Boolean(model.coverImage) && !imgFailed;
   const isDarkPreview = model.bgPreview?.toLowerCase() === "#18141c";
@@ -49,34 +49,41 @@ function ModelCoverPreview({ model }) {
         </span>
       </div>
 
-      <div className="catalog-preview__device" aria-hidden="true">
-        <div
-          className={`catalog-preview__screen ${
-            showImage ? "" : "catalog-preview__screen--placeholder"
-          }`}
-        >
-          {showImage ? (
-            <img
-              src={model.coverImage}
-              alt=""
-              loading="lazy"
-              onError={() => setImgFailed(true)}
-            />
-          ) : (
-            <div className="catalog-preview__placeholder" />
-          )}
+      <button
+        type="button"
+        className="catalog-preview__device-button"
+        aria-label={`Explorar demo interactiva de ${model.name}`}
+        onClick={() => onPreview(model)}
+      >
+        <div className="catalog-preview__device" aria-hidden="true">
           <div
-            className={`catalog-preview__screen-copy ${
-              showImage ? "" : "catalog-preview__screen-copy--placeholder"
+            className={`catalog-preview__screen ${
+              showImage ? "" : "catalog-preview__screen--placeholder"
             }`}
           >
-            <span>{model.sampleCouple || model.categoryLabel}</span>
-            <strong>{model.templateId}</strong>
+            {showImage ? (
+              <img
+                src={model.coverImage}
+                alt=""
+                loading="lazy"
+                onError={() => setImgFailed(true)}
+              />
+            ) : (
+              <div className="catalog-preview__placeholder" />
+            )}
+            <div
+              className={`catalog-preview__screen-copy ${
+                showImage ? "" : "catalog-preview__screen-copy--placeholder"
+              }`}
+            >
+              <span>{model.sampleCouple || model.categoryLabel}</span>
+              <strong>{model.templateId}</strong>
+            </div>
           </div>
         </div>
-      </div>
+      </button>
 
-      <span className="catalog-preview__note">Vista previa en celular</span>
+      <span className="catalog-preview__note">Tocá para explorar la demo</span>
     </div>
   );
 }
@@ -84,6 +91,19 @@ function ModelCoverPreview({ model }) {
 export default function Catalog() {
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [previewModel, setPreviewModel] = useState(null);
+  const previewDialogRef = useRef(null);
+
+  const openModelPreview = (model) => {
+    setPreviewModel(model);
+    previewDialogRef.current?.showModal();
+  };
+
+  const closeModelPreview = () => {
+    if (previewDialogRef.current?.open) {
+      previewDialogRef.current.close();
+    }
+  };
 
   const whatsappContactUrl = buildWhatsAppOrderUrl({
     modelName: "A definir",
@@ -281,7 +301,7 @@ export default function Catalog() {
                 className={`card h-100 border shadow-sm overflow-hidden catalog-model-card catalog-model-card--${model.templateId.toLowerCase()}`}
                 style={{ "--model-accent": model.accentColor }}
               >
-                <ModelCoverPreview model={model} />
+                <ModelCoverPreview model={model} onPreview={openModelPreview} />
 
                 <div className="card-body d-flex flex-column">
                   <h3 className="h5 fw-bold mb-2">{model.name}</h3>
@@ -339,6 +359,53 @@ export default function Catalog() {
             </div>
           ))}
         </div>
+
+        <dialog
+          ref={previewDialogRef}
+          className="model-preview-dialog"
+          aria-labelledby="model-preview-dialog-title"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              closeModelPreview();
+            }
+          }}
+          onClose={() => setPreviewModel(null)}
+        >
+          {previewModel && (
+            <>
+              <div className="model-preview-dialog__header">
+                <h2
+                  id="model-preview-dialog-title"
+                  className="model-preview-dialog__title"
+                >
+                  Vista previa de {previewModel.name}
+                </h2>
+                <div className="model-preview-dialog__actions">
+                  <Link
+                    to={`/${previewModel.demoSlug}`}
+                    className="btn btn-dark btn-sm"
+                    onClick={closeModelPreview}
+                  >
+                    Abrir demo completa
+                  </Link>
+                  <button
+                    type="button"
+                    className="model-preview-dialog__close"
+                    aria-label={`Cerrar vista previa de ${previewModel.name}`}
+                    onClick={closeModelPreview}
+                  >
+                    <span aria-hidden="true">×</span>
+                  </button>
+                </div>
+              </div>
+              <iframe
+                className="model-preview-dialog__frame"
+                src={`/${previewModel.demoSlug}?preview=1`}
+                title={`Invitación interactiva: ${previewModel.name}`}
+              />
+            </>
+          )}
+        </dialog>
 
         <section id="como-funciona" className="catalog-process mt-5">
           <div className="catalog-process__heading text-center mb-4">
@@ -406,6 +473,13 @@ export default function Catalog() {
               </p>
             </details>
             <details className="catalog-faq__item">
+              <summary>¿Cuánto cuesta crear mi invitación?</summary>
+              <p className="catalog-faq__answer">
+                El presupuesto depende del modelo elegido. Te confirmamos el
+                valor y las opciones de pago antes de avanzar con el pedido.
+              </p>
+            </details>
+            <details className="catalog-faq__item">
               <summary>¿Cómo solicito mi invitación?</summary>
               <p className="catalog-faq__answer">
                 Elegí un modelo y completá el formulario con los datos del
@@ -421,6 +495,14 @@ export default function Catalog() {
               </p>
             </details>
             <details className="catalog-faq__item">
+              <summary>¿Qué datos necesito para solicitarla?</summary>
+              <p className="catalog-faq__answer">
+                Para empezar, elegí el modelo y prepará el título y la fecha del
+                evento. Después coordinamos los demás detalles y recursos que
+                quieras incluir.
+              </p>
+            </details>
+            <details className="catalog-faq__item">
               <summary>¿Cuándo pueden confirmar asistencia mis invitados?</summary>
               <p className="catalog-faq__answer">
                 La confirmación se habilita cuando la invitación está activa.
@@ -429,11 +511,25 @@ export default function Catalog() {
               </p>
             </details>
             <details className="catalog-faq__item">
+              <summary>¿Mis invitados tienen que instalar una aplicación?</summary>
+              <p className="catalog-faq__answer">
+                No. La invitación se abre desde un enlace en el navegador del
+                celular o la computadora.
+              </p>
+            </details>
+            <details className="catalog-faq__item">
+              <summary>¿Puedo actualizar los datos después?</summary>
+              <p className="catalog-faq__answer">
+                Con el acceso al panel podés actualizar los datos del evento y
+                consultar las confirmaciones. El modelo y el diseño no se
+                modifican desde ese panel.
+              </p>
+            </details>
+            <details className="catalog-faq__item">
               <summary>¿Qué puedo hacer desde el panel del anfitrión?</summary>
               <p className="catalog-faq__answer">
-                Con el acceso de tu evento podés consultar confirmaciones,
-                registrar pagos de tarjeta y actualizar los datos. El modelo y
-                el diseño no se modifican desde ese panel.
+                Podés consultar las respuestas de tus invitados, revisar el
+                resumen de asistencia y registrar pagos de tarjeta.
               </p>
             </details>
           </div>

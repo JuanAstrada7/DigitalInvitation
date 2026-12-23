@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, useSearchParams, Link } from "react-router-dom";
 import Swal from "sweetalert2";
 import Countdown from "../components/Countdown";
 import Gallery from "../components/Gallery";
@@ -10,6 +10,17 @@ import { CopyIcon } from "../components/ActionIcons";
 import { getTemplateConfig } from "../data/templateThemes";
 import { CATALOG_MODELS } from "../data/catalogModels";
 import { getInvitationBySlug, getPublicAssetUrl } from "../services/api";
+
+function getHostsMonogram(hosts) {
+  if (!Array.isArray(hosts)) return "";
+
+  return hosts
+    .map((host) => String(host || "").trim())
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((host) => [...host][0].toLocaleUpperCase("es-AR"))
+    .join(" · ");
+}
 
 function GiftRegistrySection({ giftRegistry, theme }) {
   if (!giftRegistry || !giftRegistry.enabled) return null;
@@ -68,10 +79,61 @@ function GiftRegistrySection({ giftRegistry, theme }) {
   );
 }
 
+function CardPriceSection({ cardPrice, theme }) {
+  const amount = Number(cardPrice);
+  if (!Number.isFinite(amount) || amount <= 0) return null;
+
+  const formattedAmount = new Intl.NumberFormat("es-AR", {
+    style: "currency",
+    currency: "ARS",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  }).format(amount);
+
+  return (
+    <section
+      className={`${theme.cardClass} mt-4 invitation-section invitation-section--card-price`}
+      aria-labelledby="invitation-card-price-title"
+    >
+      <h2 id="invitation-card-price-title" className="h5 mb-2">
+        Valor de la tarjeta
+      </h2>
+      <p className="invitation-card-price__amount mb-0">{formattedAmount}</p>
+      <p className={`${theme.mutedClass || "text-muted"} small mb-0`}>
+        por persona
+      </p>
+    </section>
+  );
+}
+
+function InvitationThankYou({ hostsText, title, monogram }) {
+  return (
+    <footer
+      className="invitation-thank-you"
+      aria-label="Agradecimiento de los anfitriones"
+    >
+      {monogram && (
+        <span className="invitation-thank-you__monogram" aria-hidden="true">
+          {monogram}
+        </span>
+      )}
+      <p className="invitation-thank-you__eyebrow mb-2">UN MENSAJE ESPECIAL</p>
+      <h2 className="invitation-thank-you__title">Gracias por acompañarnos</h2>
+      <p className="invitation-thank-you__message">
+        Tu presencia hace de este momento algo inolvidable.
+      </p>
+      <p className="invitation-thank-you__signature mb-0">
+        {hostsText || title}
+      </p>
+    </footer>
+  );
+}
+
 function HeroCoverBanner({
   coverUrl,
   title,
   hostsText,
+  monogram,
   formattedDate,
   immersive = false,
 }) {
@@ -108,6 +170,11 @@ function HeroCoverBanner({
             "linear-gradient(180deg, rgba(15, 23, 42, 0.08) 0%, rgba(15, 23, 42, 0.78) 100%)",
         }}
       >
+        {monogram && (
+          <div className="invitation-cover__monogram" aria-hidden="true">
+            {monogram}
+          </div>
+        )}
         {formattedDate && (
           <div className="invitation-cover__date small text-uppercase mb-2">
             {formattedDate}
@@ -196,6 +263,7 @@ function DemoEnvelope({ title, hostsText, formattedDate, onOpened }) {
 
 export default function InvitationView() {
   const { slug } = useParams();
+  const [searchParams] = useSearchParams();
   const [invitation, setInvitation] = useState(null);
   const [openedDemoSlug, setOpenedDemoSlug] = useState("");
   const [loading, setLoading] = useState(true);
@@ -256,6 +324,7 @@ export default function InvitationView() {
   const isDraft = invitation?.status === "draft";
   const isActive = invitation?.status === "active";
   const isDemo = Boolean(invitation?.slug?.startsWith("demo-"));
+  const isEmbeddedPreview = searchParams.get("preview") === "1";
   const isDemoOpened = openedDemoSlug === invitation?.slug;
   const templateName = invitation?.templateId || theme.label;
   const eventTypeParam = eventData.eventType || "wedding";
@@ -301,6 +370,7 @@ export default function InvitationView() {
   const hostsText = Array.isArray(eventData.hosts)
     ? eventData.hosts.join(" & ")
     : "";
+  const hostsMonogram = getHostsMonogram(eventData.hosts);
   const distinctHostsText = hostsText === eventData.title ? "" : hostsText;
 
   const formattedDate = eventData.eventDate
@@ -310,6 +380,8 @@ export default function InvitationView() {
         year: "numeric",
       })
     : "";
+  const cardPrice = Number(eventData.cardPrice);
+  const hasCardPrice = Number.isFinite(cardPrice) && cardPrice > 0;
 
   const shareOnWhatsApp = () => {
     const publicUrl = `${window.location.origin}/${invitation.slug}`;
@@ -332,7 +404,7 @@ export default function InvitationView() {
           : "none",
       }}
     >
-      {isDemo && (
+      {isDemo && !isEmbeddedPreview && (
         <div
           className="bg-dark text-white py-2 px-3 border-bottom border-secondary sticky-top"
           style={{ zIndex: 1030 }}
@@ -384,6 +456,7 @@ export default function InvitationView() {
                 coverUrl={resolvedCoverUrl}
                 title={eventData.title}
                 hostsText={distinctHostsText}
+                monogram={hostsMonogram}
                 formattedDate={formattedDate}
                 immersive
               />
@@ -396,7 +469,11 @@ export default function InvitationView() {
               }
             >
               {isDemo && (
-                <MusicPlayer musicUrl={eventData.musicUrl} theme={theme} />
+                <MusicPlayer
+                  musicUrl={eventData.musicUrl}
+                  theme={theme}
+                  hasTopBar={!isEmbeddedPreview}
+                />
               )}
 
               {isDemo ? (
@@ -449,6 +526,7 @@ export default function InvitationView() {
                     coverUrl={resolvedCoverUrl}
                     title={eventData.title}
                     hostsText={distinctHostsText}
+                    monogram={hostsMonogram}
                     formattedDate={formattedDate}
                   />
 
@@ -485,6 +563,9 @@ export default function InvitationView() {
                 eventDate={eventData.eventDate}
                 eventTitle={eventData.title}
               />
+              {hasCardPrice && (
+                <CardPriceSection cardPrice={cardPrice} theme={theme} />
+              )}
               <GiftRegistrySection
                 giftRegistry={invitation.giftRegistry}
                 theme={theme}
@@ -504,6 +585,11 @@ export default function InvitationView() {
                   </p>
                 </div>
               )}
+              <InvitationThankYou
+                hostsText={hostsText}
+                title={eventData.title}
+                monogram={hostsMonogram}
+              />
             </div>
           </>
         )}
