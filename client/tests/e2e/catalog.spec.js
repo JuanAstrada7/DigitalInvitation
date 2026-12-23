@@ -205,6 +205,16 @@ test("public active invitation loads RSVP and rejects demo RSVP submission", asy
     page.getByRole("heading", { name: "Boda Vintage", level: 1 })
   ).toBeVisible();
   await expect(page.locator(".invitation-cover__monogram")).toHaveText("A · M");
+  const weddingRsvpSection = page.locator(".invitation-section--rsvp");
+  await expect(
+    weddingRsvpSection.getByText("Restricciones alimentarias")
+  ).toBeVisible();
+  await expect(
+    weddingRsvpSection.getByText("¿Qué canción no puede faltar?")
+  ).toBeVisible();
+  await expect(
+    weddingRsvpSection.getByText("Mensaje para los anfitriones")
+  ).toBeVisible();
   const musicPlayer = page.locator(".invitation-music-player");
   await expect(musicPlayer).toHaveCSS("position", "fixed");
   await expect(musicPlayer).toHaveCSS("top", "64px");
@@ -233,6 +243,117 @@ test("public active invitation loads RSVP and rejects demo RSVP submission", asy
     "Gracias por acompañarnos"
   );
   await expect(
+    page.locator(".invitation-thank-you__message")
+  ).toContainText("Nos alegra que nos acompañes");
+  await expect(
     page.getByRole("button", { name: "Envío desactivado en la demo" })
   ).toBeVisible();
+});
+
+test("RSVP questions and pending card price follow the event type", async ({
+  page,
+}) => {
+  const fixtures = [
+    {
+      slug: "demo-birthday-rsvp",
+      eventType: "birthday",
+      title: "Cumpleaños de prueba",
+      showOptionalQuestions: false,
+    },
+    {
+      slug: "demo-communion-rsvp",
+      eventType: "communion",
+      title: "Bautismo de prueba",
+      showOptionalQuestions: false,
+    },
+    {
+      slug: "demo-quince-rsvp",
+      eventType: "quinceanera",
+      title: "Mis 15 de prueba",
+      showOptionalQuestions: true,
+    },
+    {
+      slug: "demo-wedding-price-rsvp",
+      eventType: "wedding",
+      title: "Casamiento de prueba",
+      showOptionalQuestions: true,
+      showPendingCardPrice: true,
+    },
+  ];
+
+  await page.route("**/api/invitations/*", async (route) => {
+    const slug = new URL(route.request().url()).pathname.split("/").pop();
+    const fixture = fixtures.find((item) => item.slug === slug);
+    if (!fixture) {
+      await route.continue();
+      return;
+    }
+
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        slug: fixture.slug,
+        status: "active",
+        templateId: "Vintage",
+        eventData: {
+          eventType: fixture.eventType,
+          title: fixture.title,
+          hosts: ["Anfitrión"],
+          eventDate: "2027-06-20T18:30:00.000Z",
+          coverImage: "/assets/demos/bodas/vintage-cover.webp",
+          galleryImages: [],
+          cardPrice: 0,
+        },
+        locations: {},
+        giftRegistry: { enabled: false },
+      }),
+    });
+  });
+
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  for (const fixture of fixtures) {
+    await page.goto(`/${fixture.slug}`, { waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: "Abrir invitación" }).click();
+    await expect(
+      page.getByRole("heading", { name: fixture.title, level: 1 })
+    ).toBeVisible();
+
+    const rsvpSection = page.locator(".invitation-section--rsvp");
+    const restrictions = rsvpSection.getByText("Restricciones alimentarias");
+    const songRequest = rsvpSection.getByText("¿Qué canción no puede faltar?");
+    if (fixture.showOptionalQuestions) {
+      await expect(restrictions).toBeVisible();
+      await expect(songRequest).toBeVisible();
+      await expect(
+        rsvpSection.getByText(
+          fixture.eventType === "wedding"
+            ? "Mensaje para los anfitriones"
+            : "Mensaje para quien festeja"
+        )
+      ).toBeVisible();
+    } else {
+      await expect(restrictions).toHaveCount(0);
+      await expect(songRequest).toHaveCount(0);
+      await expect(
+        rsvpSection.getByText("Mensaje para los anfitriones")
+      ).toHaveCount(0);
+    }
+
+    if (fixture.showPendingCardPrice) {
+      await expect(
+        page.locator(".invitation-card-price__amount")
+      ).toHaveText("A confirmar");
+      await expect(
+        page.locator(".invitation-thank-you__title")
+      ).toHaveText("Gracias por acompañarnos");
+    } else {
+      await expect(
+        page.locator(".invitation-card-price__amount")
+      ).toHaveCount(0);
+      await expect(
+        page.locator(".invitation-thank-you__title")
+      ).toHaveText("Gracias por acompañarme");
+    }
+  }
 });

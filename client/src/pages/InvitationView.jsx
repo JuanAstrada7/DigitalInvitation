@@ -79,16 +79,19 @@ function GiftRegistrySection({ giftRegistry, theme }) {
   );
 }
 
-function CardPriceSection({ cardPrice, theme }) {
+function CardPriceSection({ cardPrice, theme, eventType }) {
   const amount = Number(cardPrice);
-  if (!Number.isFinite(amount) || amount <= 0) return null;
+  const hasPrice = Number.isFinite(amount) && amount > 0;
+  if (!hasPrice && eventType !== "wedding") return null;
 
-  const formattedAmount = new Intl.NumberFormat("es-AR", {
-    style: "currency",
-    currency: "ARS",
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-  }).format(amount);
+  const formattedAmount = hasPrice
+    ? new Intl.NumberFormat("es-AR", {
+        style: "currency",
+        currency: "ARS",
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 2,
+      }).format(amount)
+    : "A confirmar";
 
   return (
     <section
@@ -100,17 +103,19 @@ function CardPriceSection({ cardPrice, theme }) {
       </h2>
       <p className="invitation-card-price__amount mb-0">{formattedAmount}</p>
       <p className={`${theme.mutedClass || "text-muted"} small mb-0`}>
-        por persona
+        {hasPrice ? "por persona" : "El valor se confirmará con los anfitriones."}
       </p>
     </section>
   );
 }
 
-function InvitationThankYou({ hostsText, title, monogram }) {
+function InvitationThankYou({ hostsText, title, monogram, eventType }) {
+  const isWedding = eventType === "wedding";
+
   return (
     <footer
       className="invitation-thank-you"
-      aria-label="Agradecimiento de los anfitriones"
+      aria-label="Mensaje de agradecimiento"
     >
       {monogram && (
         <span className="invitation-thank-you__monogram" aria-hidden="true">
@@ -118,9 +123,13 @@ function InvitationThankYou({ hostsText, title, monogram }) {
         </span>
       )}
       <p className="invitation-thank-you__eyebrow mb-2">UN MENSAJE ESPECIAL</p>
-      <h2 className="invitation-thank-you__title">Gracias por acompañarnos</h2>
+      <h2 className="invitation-thank-you__title">
+        {isWedding ? "Gracias por acompañarnos" : "Gracias por acompañarme"}
+      </h2>
       <p className="invitation-thank-you__message">
-        Tu presencia hace de este momento algo inolvidable.
+        {isWedding
+          ? "Nos alegra que nos acompañes a celebrar este día."
+          : "Me alegra que me hayas acompañado en este momento."}
       </p>
       <p className="invitation-thank-you__signature mb-0">
         {hostsText || title}
@@ -381,13 +390,17 @@ export default function InvitationView() {
       })
     : "";
   const cardPrice = Number(eventData.cardPrice);
-  const hasCardPrice = Number.isFinite(cardPrice) && cardPrice > 0;
+  const isWedding = eventData.eventType === "wedding";
 
   const shareOnWhatsApp = () => {
     const publicUrl = `${window.location.origin}/${invitation.slug}`;
-    const text = `¡Te invito a ${
-      eventData.title || "nuestro evento"
-    }! Mirá todos los detalles acá: ${publicUrl}`;
+    const text = isWedding
+      ? `¡Te invitamos a ${
+          eventData.title || "nuestra celebración"
+        }! Mirá todos los detalles acá: ${publicUrl}`
+      : `¡Te invito a ${
+          eventData.title || "mi evento"
+        }! Mirá todos los detalles acá: ${publicUrl}`;
     const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
@@ -563,9 +576,11 @@ export default function InvitationView() {
                 eventDate={eventData.eventDate}
                 eventTitle={eventData.title}
               />
-              {hasCardPrice && (
-                <CardPriceSection cardPrice={cardPrice} theme={theme} />
-              )}
+              <CardPriceSection
+                cardPrice={cardPrice}
+                theme={theme}
+                eventType={eventData.eventType}
+              />
               <GiftRegistrySection
                 giftRegistry={invitation.giftRegistry}
                 theme={theme}
@@ -575,6 +590,7 @@ export default function InvitationView() {
                 <RsvpForm
                   slug={invitation.slug}
                   theme={theme}
+                  eventType={eventData.eventType}
                   isDemo={isDemo}
                 />
               ) : (
@@ -589,6 +605,7 @@ export default function InvitationView() {
                 hostsText={hostsText}
                 title={eventData.title}
                 monogram={hostsMonogram}
+                eventType={eventData.eventType}
               />
             </div>
           </>

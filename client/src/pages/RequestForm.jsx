@@ -559,7 +559,11 @@ export default function RequestForm() {
                 <textarea
                   rows="2"
                   className="form-control"
-                  placeholder="Ej. Queremos compartir con vos este momento tan especial..."
+                  placeholder={
+                    eventType === "wedding"
+                      ? "Ej. Queremos compartir con ustedes este momento tan especial..."
+                      : "Ej. Quiero compartir con vos este momento tan especial..."
+                  }
                   value={welcomeMessage}
                   onChange={(e) => setWelcomeMessage(e.target.value)}
                 />

@@ -444,9 +444,13 @@ export default function HostPanel() {
   function shareOnWhatsApp() {
     if (!slug) return;
     const publicUrl = `${window.location.origin}/${slug}`;
-    const text = `¡Te invito a ${
-      invitation?.eventData?.title || "nuestro evento"
-    }! Confirmá tu asistencia acá: ${publicUrl}`;
+    const isWedding = invitation?.eventData?.eventType === "wedding";
+    const title =
+      invitation?.eventData?.title ||
+      (isWedding ? "nuestra celebración" : "mi evento");
+    const text = isWedding
+      ? `¡Te invitamos a ${title}! Confirmá tu asistencia acá: ${publicUrl}`
+      : `¡Te invito a ${title}! Confirmá tu asistencia acá: ${publicUrl}`;
     window.open(
       `https://wa.me/?text=${encodeURIComponent(text)}`,
       "_blank",

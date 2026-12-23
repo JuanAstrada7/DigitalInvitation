@@ -2,7 +2,12 @@ import { useState } from "react";
 import Swal from "sweetalert2";
 import { createGuestRsvp } from "../services/api";
 
-export default function RsvpForm({ slug, theme, isDemo = false }) {
+export default function RsvpForm({
+  slug,
+  theme,
+  eventType,
+  isDemo = false,
+}) {
   const [fullName, setFullName] = useState("");
   const [attending, setAttending] = useState("yes");
   const [totalPeople, setTotalPeople] = useState(1);
@@ -10,6 +15,17 @@ export default function RsvpForm({ slug, theme, isDemo = false }) {
   const [songRequest, setSongRequest] = useState("");
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const normalizedEventType = String(eventType || "wedding")
+    .trim()
+    .toLowerCase();
+  const hideOptionalQuestions = [
+    "birthday",
+    "baptism",
+    "bautismo",
+    "communion",
+    "comunion",
+    "comunión",
+  ].includes(normalizedEventType);
 
   function handleAttendingChange(e) {
     const nextValue = e.target.value;
@@ -41,9 +57,11 @@ export default function RsvpForm({ slug, theme, isDemo = false }) {
       fullName: fullName.trim(),
       attending: willAttend,
       companions,
-      dietaryRestrictions: dietaryRestrictions.trim(),
-      songRequest: songRequest.trim(),
-      message: message.trim(),
+      dietaryRestrictions: hideOptionalQuestions
+        ? ""
+        : dietaryRestrictions.trim(),
+      songRequest: hideOptionalQuestions ? "" : songRequest.trim(),
+      message: hideOptionalQuestions ? "" : message.trim(),
     };
 
     setSubmitting(true);
@@ -129,43 +147,51 @@ export default function RsvpForm({ slug, theme, isDemo = false }) {
           </div>
         </div>
 
-        <div className="row g-3 mb-3">
-          <div className="col-md-6">
-            <label className="form-label">Restricciones alimentarias</label>
-            <input
-              type="text"
-              className="form-control"
-              placeholder="Ej. Vegetariano, celíaco / sin TACC..."
-              value={dietaryRestrictions}
-              disabled={isDemo}
-              onChange={(e) => setDietaryRestrictions(e.target.value)}
-            />
-          </div>
+        {!hideOptionalQuestions && (
+          <>
+            <div className="row g-3 mb-3">
+              <div className="col-md-6">
+                <label className="form-label">Restricciones alimentarias</label>
+                <input
+                  type="text"
+                  className="form-control"
+                  placeholder="Ej. Vegetariano, celíaco / sin TACC..."
+                  value={dietaryRestrictions}
+                  disabled={isDemo}
+                  onChange={(e) => setDietaryRestrictions(e.target.value)}
+                />
+              </div>
 
-          <div className="col-md-6">
-            <label className="form-label">¿Qué canción no puede faltar?</label>
-            <input
-              type="text"
-              className="form-control"
-              placeholder="Opcional"
-              value={songRequest}
-              disabled={isDemo}
-              onChange={(e) => setSongRequest(e.target.value)}
-            />
-          </div>
-        </div>
+              <div className="col-md-6">
+                <label className="form-label">¿Qué canción no puede faltar?</label>
+                <input
+                  type="text"
+                  className="form-control"
+                  placeholder="Opcional"
+                  value={songRequest}
+                  disabled={isDemo}
+                  onChange={(e) => setSongRequest(e.target.value)}
+                />
+              </div>
+            </div>
 
-        <div className="mb-3">
-          <label className="form-label">Mensaje para los anfitriones</label>
-          <textarea
-            rows="2"
-            className="form-control"
-            placeholder="Opcional"
-            value={message}
-            disabled={isDemo}
-            onChange={(e) => setMessage(e.target.value)}
-          />
-        </div>
+            <div className="mb-3">
+              <label className="form-label">
+                {normalizedEventType === "wedding"
+                  ? "Mensaje para los anfitriones"
+                  : "Mensaje para quien festeja"}
+              </label>
+              <textarea
+                rows="2"
+                className="form-control"
+                placeholder="Opcional"
+                value={message}
+                disabled={isDemo}
+                onChange={(e) => setMessage(e.target.value)}
+              />
+            </div>
+          </>
+        )}
 
         <button
           type="submit"
