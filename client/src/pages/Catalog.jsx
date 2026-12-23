@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   CATALOG_MODELS,
@@ -10,6 +10,148 @@ import { WhatsAppIcon } from "../components/ActionIcons";
 const HERO_PREVIEW_MODELS = ["wedding", "quinceanera", "communion"]
   .map((eventType) => CATALOG_MODELS.find((model) => model.eventType === eventType))
   .filter(Boolean);
+
+const CUSTOM_PREVIEW_INTERVAL_MS = 3200;
+
+function prefersReducedMotion() {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
+
+function scrollToTop() {
+  window.scrollTo({
+    top: 0,
+    left: 0,
+    behavior: prefersReducedMotion() ? "auto" : "smooth",
+  });
+}
+
+function CustomDesignCard({ selectedCategory, models }) {
+  const previewModels = models.filter((model) => Boolean(model.coverImage));
+  const rotationPool =
+    previewModels.length > 0
+      ? previewModels
+      : CATALOG_MODELS.filter((model) => Boolean(model.coverImage));
+
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [reducedMotion, setReducedMotion] = useState(prefersReducedMotion);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return undefined;
+    }
+    const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const handleChange = (event) => setReducedMotion(event.matches);
+    mediaQuery.addEventListener("change", handleChange);
+    return () => mediaQuery.removeEventListener("change", handleChange);
+  }, []);
+
+  useEffect(() => {
+    if (reducedMotion || rotationPool.length <= 1) {
+      return undefined;
+    }
+    const intervalId = window.setInterval(() => {
+      setActiveIndex((current) => current + 1);
+    }, CUSTOM_PREVIEW_INTERVAL_MS);
+    return () => window.clearInterval(intervalId);
+  }, [reducedMotion, rotationPool.length]);
+
+  const currentIdx = rotationPool.length > 0 ? activeIndex % rotationPool.length : 0;
+  const activeModel = rotationPool[currentIdx];
+
+  const categoryLabel =
+    selectedCategory === "all"
+      ? "A definir"
+      : EVENT_CATEGORIES.find((cat) => cat.id === selectedCategory)?.label ||
+        "A definir";
+
+  const whatsappUrl = buildWhatsAppOrderUrl({
+    modelName: "Diseño a medida",
+    categoryLabel,
+    customMessage: `¡Hola! Me interesa un diseño a medida.\n• Evento: ${categoryLabel}\n¿Me contás cómo trabajamos y un presupuesto?`,
+  });
+
+  return (
+    <div className="col-md-6 col-lg-4">
+      <article className="card h-100 overflow-hidden catalog-model-card catalog-model-card--custom">
+        <div className="catalog-preview catalog-preview--custom">
+          <div className="catalog-preview__badges">
+            <span className="catalog-custom-card__badge badge rounded-pill px-2 py-1">
+              A medida
+            </span>
+            <span className="catalog-custom-card__style-badge badge rounded-pill px-2 py-1">
+              Varios estilos
+            </span>
+          </div>
+
+          <div className="catalog-preview__device" aria-hidden="true">
+            <div className="catalog-preview__screen">
+              {rotationPool.map((model, index) => (
+                <img
+                  key={model.id}
+                  src={model.coverImage}
+                  alt=""
+                  loading="lazy"
+                  className={`catalog-preview__screen-image ${
+                    index === currentIdx
+                      ? "catalog-preview__screen-image--active"
+                      : ""
+                  }`}
+                />
+              ))}
+              {activeModel && (
+                <div className="catalog-preview__screen-copy">
+                  <span>Referencia</span>
+                  <strong>{activeModel.templateId}</strong>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <span className="catalog-preview__note">
+            Referencia visual de estilos
+          </span>
+        </div>
+
+        <div className="card-body d-flex flex-column">
+          <h3 className="h5 fw-bold mb-2">¿Buscás algo único?</h3>
+          <div className="small fw-semibold mb-1 catalog-custom-card__highlight">
+            Diseño a medida
+          </div>
+          <p className="small text-muted mb-3">
+            Se define según tu evento y tus preferencias: paleta, tipografía,
+            secciones y estilo propio.
+          </p>
+
+          <ul className="catalog-model-card__features catalog-custom-card__features list-unstyled small mb-3">
+            <li className="mb-1">Pensado para tu evento</li>
+            <li className="mb-1">Estética y secciones a elección</li>
+            <li className="mb-1">Presupuesto según el alcance</li>
+          </ul>
+
+          <div className="mt-auto d-grid gap-2">
+            <a
+              href={whatsappUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn btn-primary btn-sm d-inline-flex align-items-center justify-content-center gap-2"
+              aria-label={`Consultar presupuesto para un diseño a medida por WhatsApp (${categoryLabel})`}
+            >
+              <WhatsAppIcon />
+              Consultar presupuesto
+            </a>
+            <span className="catalog-custom-card__note text-center">
+              Coordinamos tu idea por WhatsApp sin compromiso
+            </span>
+          </div>
+        </div>
+      </article>
+    </div>
+  );
+}
 
 function ModelCoverPreview({ model, onPreview }) {
   const [imgFailed, setImgFailed] = useState(false);
@@ -124,7 +266,7 @@ export default function Catalog() {
             to="/"
             onClick={() => {
               setMobileMenuOpen(false);
-              window.scrollTo({ top: 0, left: 0, behavior: "smooth" });
+              scrollToTop();
             }}
           >
             <img
@@ -358,6 +500,10 @@ export default function Catalog() {
               </div>
             </div>
           ))}
+          <CustomDesignCard
+            selectedCategory={selectedCategory}
+            models={filteredModels}
+          />
         </div>
 
         <dialog
@@ -475,8 +621,9 @@ export default function Catalog() {
             <details className="catalog-faq__item">
               <summary>¿Cuánto cuesta crear mi invitación?</summary>
               <p className="catalog-faq__answer">
-                El presupuesto depende del modelo elegido. Te confirmamos el
-                valor y las opciones de pago antes de avanzar con el pedido.
+                El presupuesto depende del modelo elegido o de si se trata de un
+                diseño a medida. Te confirmamos el valor y las opciones de pago
+                antes de avanzar con el pedido.
               </p>
             </details>
             <details className="catalog-faq__item">
@@ -565,7 +712,17 @@ export default function Catalog() {
       </main>
       <footer className="catalog-footer">
         <div className="container d-flex flex-column flex-md-row justify-content-between align-items-center gap-3">
-          <span className="catalog-footer__brand">Chin Chin Digital</span>
+          <Link
+            to="/"
+            className="catalog-footer__brand"
+            aria-label="Chin Chin Digital — Volver al inicio"
+            onClick={scrollToTop}
+          >
+            <span>Chin Chin Digital</span>
+            <span className="catalog-footer__brand-arrow" aria-hidden="true">
+              ↑
+            </span>
+          </Link>
           <nav
             className="catalog-footer__links d-flex flex-wrap justify-content-center gap-3"
             aria-label="Navegación del pie de página"

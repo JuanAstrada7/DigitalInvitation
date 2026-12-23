@@ -21,9 +21,34 @@ test("catalog loads and filters available models", async ({ page }) => {
     })
   ).toHaveAttribute("href", "#preguntas-frecuentes");
 
+  const customCard = page.locator(".catalog-model-card--custom");
+  await expect(customCard).toBeVisible();
+  await expect(
+    customCard.getByRole("heading", { name: "¿Buscás algo único?" })
+  ).toBeVisible();
+  await expect(customCard.getByText("Diseño a medida")).toBeVisible();
+  await expect(
+    customCard.getByRole("button", { name: /Explorar demo/ })
+  ).toHaveCount(0);
+  await expect(
+    customCard.getByRole("link", { name: /Consultar presupuesto/ })
+  ).toHaveAttribute("href", /wa\.me\/.*dise%C3%B1o%20a%20medida/i);
+
   await page.getByRole("button", { name: "Casamientos" }).click();
   await expect(page.getByText(/\d+ modelos disponibles/)).toBeVisible();
   await expect(page.getByRole("link", { name: "Ver demo en vivo" }).first()).toBeVisible();
+  await expect(customCard).toBeVisible();
+  await expect(
+    customCard.getByRole("link", { name: /Consultar presupuesto/ })
+  ).toHaveAttribute("href", /Casamientos/);
+
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await page
+    .getByRole("contentinfo")
+    .getByRole("link", { name: /Chin Chin Digital/ })
+    .click();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
