@@ -186,7 +186,7 @@ test("public active invitation loads RSVP and rejects demo RSVP submission", asy
           eventDate: "2027-06-20T18:30:00.000Z",
           dressCode: "Elegante",
           welcomeMessage: "Bienvenidos",
-          musicUrl: "/mock-audio.mp3",
+          musicUrl: "/assets/demos/music/casamiento.mp3",
           coverImage: "/assets/demos/bodas/vintage-cover.webp",
           galleryImages: [],
           cardPrice: 12500,
@@ -208,23 +208,24 @@ test("public active invitation loads RSVP and rejects demo RSVP submission", asy
   const musicPlayer = page.locator(".invitation-music-player");
   await expect(musicPlayer).toHaveCSS("position", "fixed");
   await expect(musicPlayer).toHaveCSS("top", "64px");
-  await expect(
-    page.getByRole("button", { name: "Abrir controles de música" })
-  ).toBeVisible();
+  const musicToggle = page.getByRole("button", { name: "Reproducir música" });
+  await expect(musicToggle).toBeVisible();
   expect(
     await musicPlayer.evaluate((element) => element.getBoundingClientRect().width)
   ).toBeLessThan(160);
-  await page
-    .getByRole("button", { name: "Abrir controles de música" })
-    .click();
-  await expect(page.locator(".invitation-music-player audio")).toBeVisible();
+  const audio = musicPlayer.locator("audio");
+  await expect(audio).toHaveAttribute(
+    "src",
+    "/assets/demos/music/casamiento.mp3"
+  );
+  expect(await audio.getAttribute("controls")).toBeNull();
+  await musicToggle.click();
+  const pauseToggle = page.getByRole("button", { name: "Pausar música" });
+  await expect(pauseToggle).toHaveAttribute("aria-pressed", "true");
+  await pauseToggle.click();
   await expect(
-    page.getByRole("button", { name: "Minimizar controles de música" })
-  ).toBeVisible();
-  await page
-    .getByRole("button", { name: "Minimizar controles de música" })
-    .click();
-  await expect(page.locator(".invitation-music-player audio")).toBeHidden();
+    page.getByRole("button", { name: "Reproducir música" })
+  ).toHaveAttribute("aria-pressed", "false");
   await expect(page.locator(".invitation-card-price__amount")).toContainText(
     "12.500"
   );
@@ -234,47 +235,4 @@ test("public active invitation loads RSVP and rejects demo RSVP submission", asy
   await expect(
     page.getByRole("button", { name: "Envío desactivado en la demo" })
   ).toBeVisible();
-});
-
-test("YouTube Music playlist URLs embed on demand", async ({
-  page,
-}) => {
-  await page.route("**/api/invitations/demo-aventura-cumple", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        slug: "demo-aventura-cumple",
-        status: "active",
-        templateId: "Celestial",
-        eventData: {
-          eventType: "birthday",
-          title: "¡El cumple de Mateo!",
-          hosts: ["Mateo"],
-          eventDate: "2027-10-17T16:00:00.000Z",
-          musicUrl:
-            "https://music.youtube.com/playlist?list=PLKvnVo47YXIMXMwbOVekzYjT_zkcB84as&si=RAUCTyOT9RHkqRPO&drli=1",
-          coverImage: "/assets/demos/cumple/aventura-cover.webp",
-          galleryImages: [],
-        },
-        locations: {},
-        giftRegistry: { enabled: false },
-      }),
-    });
-  });
-
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/demo-aventura-cumple", { waitUntil: "domcontentloaded" });
-  await page.getByRole("button", { name: "Abrir invitación" }).click();
-  await expect(
-    page.getByRole("heading", { name: "¡El cumple de Mateo!", level: 1 })
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Abrir controles de música" }).click();
-  await expect(
-    page.getByTitle("Lista de reproducción de YouTube Music")
-  ).toHaveAttribute(
-    "src",
-    "https://www.youtube-nocookie.com/embed/videoseries?list=PLKvnVo47YXIMXMwbOVekzYjT_zkcB84as"
-  );
-  await expect(page.locator(".invitation-music-player audio")).toHaveCount(0);
 });

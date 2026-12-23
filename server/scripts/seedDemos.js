@@ -556,7 +556,9 @@ async function run() {
   if (!process.env.MONGO_URI) {
     throw new Error("Falta MONGO_URI en el archivo .env");
   }
-  const requestedSlugs = new Set(process.argv.slice(2));
+  const args = process.argv.slice(2);
+  const musicOnly = args.includes("--music-only");
+  const requestedSlugs = new Set(args.filter((arg) => arg !== "--music-only"));
   const demosToSeed = requestedSlugs.size
     ? DEMO_INVITATIONS.filter((item) => requestedSlugs.has(item.slug))
     : DEMO_INVITATIONS;
@@ -571,15 +573,27 @@ async function run() {
 
   await mongoose.connect(process.env.MONGO_URI);
   for (const item of demosToSeed) {
-    await Invitation.findOneAndUpdate(
-      { slug: item.slug },
-      { $set: { ...item, origin: "demo", orderStatus: "not_applicable" } },
-      { upsert: true, new: true }
-    );
+    if (musicOnly) {
+      const updatedInvitation = await Invitation.findOneAndUpdate(
+        { slug: item.slug },
+        { $set: { "eventData.musicUrl": item.eventData.musicUrl } },
+        { returnDocument: "after" }
+      );
+      if (!updatedInvitation) {
+        throw new Error(`No se encontró el demo ${item.slug} para actualizar`);
+      }
+    } else {
+      await Invitation.findOneAndUpdate(
+        { slug: item.slug },
+        { $set: { ...item, origin: "demo", orderStatus: "not_applicable" } },
+        { upsert: true, new: true }
+      );
+    }
   }
-  console.log(
-    `${demosToSeed.length} invitación(es) demo cargada(s) y actualizada(s) ok.`
-  );
+  const message = musicOnly
+    ? `${demosToSeed.length} demo(s) actualizado(s) solo con su música.`
+    : `${demosToSeed.length} invitación(es) demo cargada(s) y actualizada(s) ok.`;
+  console.log(message);
   await mongoose.disconnect();
 }
 

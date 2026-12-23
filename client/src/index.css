@@ -563,31 +563,6 @@ body {
   top: calc(4rem + env(safe-area-inset-top, 0px));
 }
 
-.invitation-music-player.is-expanded {
-  width: min(18rem, calc(100vw - 1.5rem));
-  padding: 0.6rem 0.75rem;
-  border: 1px solid var(--inv-border-color, rgba(31, 41, 51, 0.16));
-  border-radius: 0.9rem;
-  background: rgba(255, 255, 255, 0.96);
-  box-shadow: 0 0.75rem 2rem rgba(15, 23, 42, 0.2);
-  backdrop-filter: blur(12px);
-}
-
-.invitation-music-player__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
-.invitation-music-player__label {
-  display: block;
-  color: var(--inv-accent, #1f2933);
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-}
-
 .invitation-music-player__toggle {
   display: inline-flex;
   min-height: 2.5rem;
@@ -610,55 +585,28 @@ body {
   outline-offset: 3px;
 }
 
-.invitation-music-player.is-expanded .invitation-music-player__toggle {
-  width: 2rem;
-  min-height: 2rem;
-  flex: 0 0 auto;
-  padding: 0;
-  border-radius: 50%;
-  font-size: 1.2rem;
-  line-height: 1;
-  box-shadow: none;
-}
-
-.invitation-music-player__controls:not([hidden]) {
-  margin-top: 0.35rem;
-}
-
-.invitation-music-player audio {
-  display: block;
-  width: 100%;
-  height: 2.25rem;
-}
-
-.invitation-music-player__youtube {
-  display: block;
-  width: 100%;
-  height: 10rem;
-  border: 0;
-  border-radius: 0.6rem;
-  background: #000;
+.invitation-music-player__audio {
+  display: none;
 }
 
 .invitation-music-player__error {
+  position: absolute;
+  top: calc(100% + 0.4rem);
+  right: 0;
+  width: min(18rem, calc(100vw - 1.5rem));
+  padding: 0.5rem 0.65rem;
+  border: 1px solid rgba(159, 18, 57, 0.18);
+  border-radius: 0.6rem;
+  background: #fff;
   color: #9f1239;
   font-size: 0.75rem;
+  box-shadow: 0 0.25rem 0.75rem rgba(15, 23, 42, 0.14);
 }
 
-.inv-theme-glam .invitation-music-player {
+.inv-theme-glam .invitation-music-player__toggle {
   border-color: rgba(217, 119, 6, 0.45);
   background: rgba(34, 28, 41, 0.96);
   color: #f8f4fb;
-}
-
-.inv-theme-glam .invitation-music-player:not(.is-expanded)
-  .invitation-music-player__toggle {
-  border-color: rgba(217, 119, 6, 0.55);
-  background: rgba(34, 28, 41, 0.96);
-}
-
-.inv-theme-glam .invitation-music-player__label {
-  color: #f4cf82;
 }
 
 .invitation-card-price__amount {
