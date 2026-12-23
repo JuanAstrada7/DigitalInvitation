@@ -41,9 +41,13 @@ export default function MusicPlayer({ musicUrl, theme, hasTopBar = false }) {
         aria-pressed={isPlaying}
         onClick={togglePlayback}
       >
-        <span aria-hidden="true">{isPlaying ? "Ⅱ" : "▶"}</span>
-        <span>Música</span>
+        <span className="invitation-music-player__icon" aria-hidden="true">
+          {isPlaying ? "Ⅱ" : "▶"}
+        </span>
       </button>
+      <span className="invitation-music-player__hint" aria-hidden="true">
+        Música
+      </span>
       <audio
         ref={audioRef}
         className="invitation-music-player__audio"

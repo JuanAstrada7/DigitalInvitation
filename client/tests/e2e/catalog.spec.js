@@ -271,6 +271,7 @@ test("RSVP questions and pending card price follow the event type", async ({
       eventType: "quinceanera",
       title: "Mis 15 de prueba",
       showOptionalQuestions: true,
+      showPendingCardPrice: true,
     },
     {
       slug: "demo-wedding-price-rsvp",
@@ -301,6 +302,7 @@ test("RSVP questions and pending card price follow the event type", async ({
           title: fixture.title,
           hosts: ["Anfitrión"],
           eventDate: "2027-06-20T18:30:00.000Z",
+          musicUrl: "/assets/demos/music/cumpleanos.mp3",
           coverImage: "/assets/demos/bodas/vintage-cover.webp",
           galleryImages: [],
           cardPrice: 0,
@@ -344,16 +346,37 @@ test("RSVP questions and pending card price follow the event type", async ({
       await expect(
         page.locator(".invitation-card-price__amount")
       ).toHaveText("A confirmar");
-      await expect(
-        page.locator(".invitation-thank-you__title")
-      ).toHaveText("Gracias por acompañarnos");
-    } else {
-      await expect(
-        page.locator(".invitation-card-price__amount")
-      ).toHaveCount(0);
+    }
+    if (fixture.eventType !== "wedding") {
       await expect(
         page.locator(".invitation-thank-you__title")
       ).toHaveText("Gracias por acompañarme");
+    } else {
+      await expect(
+        page.locator(".invitation-thank-you__title")
+      ).toHaveText("Gracias por acompañarnos");
+    }
+
+    if (!fixture.showPendingCardPrice) {
+      await expect(
+        page.locator(".invitation-card-price__amount")
+      ).toHaveCount(0);
+    }
+
+    if (fixture.slug === "demo-birthday-rsvp") {
+      await page.setViewportSize({ width: 320, height: 640 });
+      const musicToggle = page.getByRole("button", {
+        name: "Reproducir música",
+      });
+      const buttonBounds = await musicToggle.boundingBox();
+      expect(buttonBounds).not.toBeNull();
+      expect(buttonBounds.x).toBeGreaterThanOrEqual(0);
+      expect(buttonBounds.x + buttonBounds.width).toBeLessThanOrEqual(320);
+      expect(buttonBounds.width).toBe(48);
+      await expect(
+        page.locator(".invitation-music-player__hint")
+      ).toHaveText("Música");
+      await page.setViewportSize({ width: 1280, height: 720 });
     }
   }
 });

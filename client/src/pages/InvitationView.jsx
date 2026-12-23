@@ -82,7 +82,9 @@ function GiftRegistrySection({ giftRegistry, theme }) {
 function CardPriceSection({ cardPrice, theme, eventType }) {
   const amount = Number(cardPrice);
   const hasPrice = Number.isFinite(amount) && amount > 0;
-  if (!hasPrice && eventType !== "wedding") return null;
+  const isCardPriceEvent =
+    eventType === "wedding" || eventType === "quinceanera";
+  if (!hasPrice && !isCardPriceEvent) return null;
 
   const formattedAmount = hasPrice
     ? new Intl.NumberFormat("es-AR", {

@@ -564,20 +564,68 @@ body {
 }
 
 .invitation-music-player__toggle {
-  display: inline-flex;
-  min-height: 2.5rem;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  padding: 0.4rem 0.75rem;
+  display: grid;
+  width: 3rem;
+  height: 3rem;
+  place-items: center;
+  padding: 0;
   border: 1px solid var(--inv-border-color, rgba(31, 41, 51, 0.2));
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.96);
+  color: inherit;
+  box-shadow: 0 0.25rem 0.75rem rgba(15, 23, 42, 0.14);
+  cursor: pointer;
+}
+
+.invitation-music-player__icon {
+  font-size: 1.05rem;
+  line-height: 1;
+}
+
+.invitation-music-player__hint {
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 0.5rem);
+  max-width: calc(100vw - 5rem);
+  padding: 0.35rem 0.6rem;
+  transform: translate(0.25rem, -50%);
+  border: 1px solid var(--inv-border-color, rgba(31, 41, 51, 0.16));
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.96);
   color: inherit;
-  font-size: 0.82rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  box-shadow: 0 0.25rem 0.75rem rgba(15, 23, 42, 0.14);
-  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  white-space: nowrap;
+  box-shadow: 0 0.25rem 0.75rem rgba(15, 23, 42, 0.12);
+  animation: invitation-music-hint 3.2s ease-out both;
+}
+
+.invitation-music-player:hover .invitation-music-player__hint,
+.invitation-music-player:focus-within .invitation-music-player__hint {
+  transform: translateY(-50%);
+  opacity: 1;
+  animation: none;
+}
+
+@keyframes invitation-music-hint {
+  0%,
+  12% {
+    transform: translate(0.25rem, -50%);
+    opacity: 0;
+  }
+
+  28%,
+  72% {
+    transform: translateY(-50%);
+    opacity: 1;
+  }
+
+  100% {
+    transform: translate(0.25rem, -50%);
+    opacity: 0;
+  }
 }
 
 .invitation-music-player__toggle:focus-visible {
@@ -604,6 +652,12 @@ body {
 }
 
 .inv-theme-glam .invitation-music-player__toggle {
+  border-color: rgba(217, 119, 6, 0.45);
+  background: rgba(34, 28, 41, 0.96);
+  color: #f8f4fb;
+}
+
+.inv-theme-glam .invitation-music-player__hint {
   border-color: rgba(217, 119, 6, 0.45);
   background: rgba(34, 28, 41, 0.96);
   color: #f8f4fb;
@@ -1695,6 +1749,16 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .invitation-music-player__hint {
+    animation: none;
+    opacity: 0;
+  }
+
+  .invitation-music-player:hover .invitation-music-player__hint,
+  .invitation-music-player:focus-within .invitation-music-player__hint {
+    opacity: 1;
+  }
+
   .gallery-image {
     transition-duration: 1ms;
   }
