@@ -8,7 +8,7 @@ import RsvpForm from "../components/RsvpForm";
 import LocationMap from "../components/LocationMap";
 import { CopyIcon } from "../components/ActionIcons";
 import { getTemplateConfig } from "../data/templateThemes";
-import { CATALOG_MODELS } from "../data/catalogModels";
+import { CATALOG_MODELS, buildWhatsAppOrderUrl } from "../data/catalogModels";
 import { getInvitationBySlug, getPublicAssetUrl } from "../services/api";
 
 function getHostsMonogram(hosts) {
@@ -450,10 +450,32 @@ export default function InvitationView() {
         }
       >
         {isDraft && (
-          <div className="alert alert-warning border-warning mb-4" role="alert">
-            <strong>Vista previa en borrador:</strong> esta invitación aún no
-            fue activada. Completá el pago para habilitar el envío por WhatsApp
-            y la confirmación de invitados.
+          <div
+            className="alert alert-warning border-warning mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2"
+            role="alert"
+          >
+            <div>
+              <strong>Vista previa en borrador:</strong> esta invitación aún no
+              fue activada. Completá el pago para habilitar el envío por
+              WhatsApp y la confirmación de invitados.
+            </div>
+            <div className="d-flex flex-wrap gap-2">
+              <Link to="/" className="btn btn-outline-dark btn-sm">
+                ← Volver al catálogo
+              </Link>
+              <a
+                href={buildWhatsAppOrderUrl({
+                  modelName: templateName,
+                  categoryLabel: eventData.eventType || "Consulta sobre borrador",
+                  customMessage: `¡Hola! Tengo una consulta sobre mi borrador *${invitation.slug}* (${templateName}).`,
+                })}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-outline-success btn-sm"
+              >
+                Consultar por WhatsApp
+              </a>
+            </div>
           </div>
         )}
 
@@ -519,7 +541,9 @@ export default function InvitationView() {
                 <div className={theme.cardClass}>
                   <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                     <span className={`${mutedClass} small`}>
-                      Slug: {invitation.slug}
+                      {isDraft
+                        ? `Vista previa • Código: ${invitation.slug}`
+                        : `Slug: ${invitation.slug}`}
                     </span>
                     <div className="d-flex flex-wrap align-items-center gap-2">
                       <span className={theme.badgeClass}>

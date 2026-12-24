@@ -126,18 +126,12 @@ test("request, manual activation, RSVP, and host panel use the real API", async 
   page,
 }) => {
   await page.goto("/solicitar", { waitUntil: "domcontentloaded" });
-  await page
-    .getByRole("textbox", { name: "Ej. Nos Casamos • Camila & Tomás" })
-    .fill("Boda de prueba");
+  await page.getByRole("textbox", { name: /Título de la tarjeta/ }).fill("Boda de prueba");
   await page
     .locator('input[type="datetime-local"]')
     .fill("2027-06-20T18:30");
-  await page
-    .getByRole("textbox", { name: "Ej. Camila Gómez" })
-    .fill("Anfitrión de prueba");
-  await page
-    .getByRole("textbox", { name: "Ej. 351 123 4567" })
-    .fill("3511234567");
+  await page.getByRole("textbox", { name: /Tu nombre/ }).fill("Anfitrión de prueba");
+  await page.getByRole("textbox", { name: /Tu WhatsApp/ }).fill("3511234567");
 
   const createResponsePromise = page.waitForResponse(
     (response) =>
@@ -154,6 +148,9 @@ test("request, manual activation, RSVP, and host panel use the real API", async 
 
   await expect(page.getByText("Solicitud registrada")).toBeVisible();
   await expect(page.getByText(invitation.slug)).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Copiar código" })
+  ).toBeVisible();
 
   const activationResponse = await page.request.patch(
     `http://127.0.0.1:4001/api/invitations/${invitation.slug}/activate`,
