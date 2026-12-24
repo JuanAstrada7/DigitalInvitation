@@ -8,6 +8,7 @@ import {
   buildWhatsAppOrderUrl,
 } from "../data/catalogModels";
 import { CopyIcon, WhatsAppIcon } from "../components/ActionIcons";
+import { copyTextToClipboard } from "../utils/clipboard";
 
 const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
 const MAX_GALLERY_IMAGES = 3;
@@ -93,7 +94,21 @@ function parseHostsList(rawHosts) {
     .filter(Boolean);
 }
 
+function isHeicFile(file) {
+  const type = String(file?.type || "").toLowerCase();
+  const name = String(file?.name || "").toLowerCase();
+  return (
+    type === "image/heic" ||
+    type === "image/heif" ||
+    name.endsWith(".heic") ||
+    name.endsWith(".heif")
+  );
+}
+
 function getImageFileError(file) {
+  if (isHeicFile(file)) {
+    return "Ese archivo está en formato HEIC (típico de iPhone). Elegí la foto desde la Fototeca o convertila a JPG, PNG o WebP.";
+  }
   if (!ACCEPTED_IMAGE_TYPES.has(file.type)) {
     return "Usá una imagen JPG, PNG o WebP.";
   }
@@ -432,8 +447,8 @@ export default function RequestForm() {
 
   async function handleCopy(text, label) {
     if (!text) return;
-    try {
-      await navigator.clipboard.writeText(text);
+    const copied = await copyTextToClipboard(text);
+    if (copied) {
       Swal.fire({
         icon: "success",
         title: "Copiado",
@@ -441,7 +456,7 @@ export default function RequestForm() {
         timer: 1400,
         showConfirmButton: false,
       });
-    } catch {
+    } else {
       Swal.fire({
         icon: "info",
         title: "Copiá manualmente",
@@ -1103,8 +1118,10 @@ export default function RequestForm() {
                           </span>
                         </h2>
                         <p className="small text-muted mb-0">
-                          Las fotos admiten JPG, PNG o WebP hasta 5 MB. Se
-                          optimizan automáticamente a WebP sin metadatos.
+                          Las fotos admiten JPG, PNG o WebP hasta 5 MB y se
+                          optimizan automáticamente sin metadatos. En iPhone,
+                          elegilas desde la Fototeca (si subís un HEIC desde
+                          Archivos, convertilo a JPG).
                         </p>
                       </div>
                     </div>
@@ -1266,6 +1283,9 @@ export default function RequestForm() {
                         <input
                           id="request-music"
                           type="text"
+                          autoCapitalize="none"
+                          autoCorrect="off"
+                          spellCheck={false}
                           className="form-control"
                           placeholder='Ej. "Perfect — Ed Sheeran" o link de YouTube'
                           value={musicReference}
@@ -1342,6 +1362,9 @@ export default function RequestForm() {
                         <input
                           id="request-gift-alias"
                           type="text"
+                          autoCapitalize="none"
+                          autoCorrect="off"
+                          spellCheck={false}
                           className="form-control"
                           placeholder="Ej. boda.camila.tomas"
                           value={giftAlias}

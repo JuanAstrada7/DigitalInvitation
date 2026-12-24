@@ -10,7 +10,7 @@ export default function RsvpForm({
 }) {
   const [fullName, setFullName] = useState("");
   const [attending, setAttending] = useState("yes");
-  const [totalPeople, setTotalPeople] = useState(1);
+  const [totalPeople, setTotalPeople] = useState("1");
   const [dietaryRestrictions, setDietaryRestrictions] = useState("");
   const [songRequest, setSongRequest] = useState("");
   const [message, setMessage] = useState("");
@@ -31,7 +31,34 @@ export default function RsvpForm({
     const nextValue = e.target.value;
     setAttending(nextValue);
     if (nextValue === "yes" && (Number(totalPeople) || 0) < 1) {
-      setTotalPeople(1);
+      setTotalPeople("1");
+    }
+  }
+
+  function adjustTotalPeople(delta) {
+    const current = Number(totalPeople) || 1;
+    const next = Math.min(10, Math.max(1, current + delta));
+    setTotalPeople(String(next));
+  }
+
+  function handleTotalPeopleChange(e) {
+    const raw = e.target.value;
+    if (raw === "") {
+      setTotalPeople("");
+      return;
+    }
+    const digits = raw.replace(/\D/g, "");
+    if (!digits) {
+      setTotalPeople("");
+      return;
+    }
+    const parsed = Math.min(10, Math.max(1, Number(digits)));
+    setTotalPeople(String(parsed));
+  }
+
+  function handleTotalPeopleBlur() {
+    if (totalPeople === "" || (Number(totalPeople) || 0) < 1) {
+      setTotalPeople("1");
     }
   }
 
@@ -78,7 +105,7 @@ export default function RsvpForm({
 
       setFullName("");
       setAttending("yes");
-      setTotalPeople(1);
+      setTotalPeople("1");
       setDietaryRestrictions("");
       setSongRequest("");
       setMessage("");
@@ -134,16 +161,46 @@ export default function RsvpForm({
           </div>
 
           <div className="col-md-6">
-            <label className="form-label">Cantidad total de personas (incluyéndote)</label>
-            <input
-              type="number"
-              min="1"
-              max="10"
-              className="form-control"
-              disabled={isDemo || attending !== "yes"}
-              value={attending === "yes" ? Math.max(1, Number(totalPeople) || 1) : 0}
-              onChange={(e) => setTotalPeople(e.target.value)}
-            />
+            <label htmlFor="rsvp-total-people" className="form-label">
+              Cantidad total de personas (incluyéndote)
+            </label>
+            <div className="rsvp-stepper input-group">
+              <button
+                type="button"
+                className="btn btn-outline-secondary rsvp-stepper__btn"
+                aria-label="Restar una persona"
+                disabled={
+                  isDemo || attending !== "yes" || (Number(totalPeople) || 1) <= 1
+                }
+                onClick={() => adjustTotalPeople(-1)}
+              >
+                −
+              </button>
+              <input
+                id="rsvp-total-people"
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                className="form-control text-center rsvp-stepper__input"
+                disabled={isDemo || attending !== "yes"}
+                value={attending === "yes" ? totalPeople : "0"}
+                onChange={handleTotalPeopleChange}
+                onBlur={handleTotalPeopleBlur}
+              />
+              <button
+                type="button"
+                className="btn btn-outline-secondary rsvp-stepper__btn"
+                aria-label="Sumar una persona"
+                disabled={
+                  isDemo ||
+                  attending !== "yes" ||
+                  (Number(totalPeople) || 1) >= 10
+                }
+                onClick={() => adjustTotalPeople(1)}
+              >
+                +
+              </button>
+            </div>
           </div>
         </div>
 

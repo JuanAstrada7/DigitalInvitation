@@ -1,9 +1,11 @@
 import { useRef, useState } from "react";
+import { PauseIcon, PlayIcon } from "./ActionIcons";
 
 export default function MusicPlayer({ musicUrl, theme, hasTopBar = false }) {
   const cleanUrl = typeof musicUrl === "string" ? musicUrl.trim() : "";
   const audioRef = useRef(null);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
   const [failedUrl, setFailedUrl] = useState("");
   const hasError = failedUrl === cleanUrl;
 
@@ -19,10 +21,12 @@ export default function MusicPlayer({ musicUrl, theme, hasTopBar = false }) {
     }
 
     setFailedUrl("");
+    setIsLoading(true);
     try {
       await audio.play();
     } catch {
       setIsPlaying(false);
+      setIsLoading(false);
       setFailedUrl(cleanUrl);
     }
   };
@@ -39,11 +43,19 @@ export default function MusicPlayer({ musicUrl, theme, hasTopBar = false }) {
         className="invitation-music-player__toggle"
         aria-label={isPlaying ? "Pausar música" : "Reproducir música"}
         aria-pressed={isPlaying}
+        aria-busy={isLoading}
         onClick={togglePlayback}
       >
-        <span className="invitation-music-player__icon" aria-hidden="true">
-          {isPlaying ? "Ⅱ" : "▶"}
-        </span>
+        {isLoading ? (
+          <span
+            className="invitation-music-player__spinner"
+            aria-hidden="true"
+          />
+        ) : (
+          <span className="invitation-music-player__icon" aria-hidden="true">
+            {isPlaying ? <PauseIcon /> : <PlayIcon />}
+          </span>
+        )}
       </button>
       <span className="invitation-music-player__hint" aria-hidden="true">
         Música
@@ -52,17 +64,32 @@ export default function MusicPlayer({ musicUrl, theme, hasTopBar = false }) {
         ref={audioRef}
         className="invitation-music-player__audio"
         src={cleanUrl}
+        loop
         preload="none"
         aria-hidden="true"
         tabIndex="-1"
         onPlay={() => {
           setIsPlaying(true);
+          setIsLoading(false);
           setFailedUrl("");
         }}
-        onPause={() => setIsPlaying(false)}
-        onEnded={() => setIsPlaying(false)}
+        onPlaying={() => setIsLoading(false)}
+        onWaiting={() => {
+          if (!audioRef.current?.paused) {
+            setIsLoading(true);
+          }
+        }}
+        onPause={() => {
+          setIsPlaying(false);
+          setIsLoading(false);
+        }}
+        onEnded={() => {
+          setIsPlaying(false);
+          setIsLoading(false);
+        }}
         onError={() => {
           setIsPlaying(false);
+          setIsLoading(false);
           setFailedUrl(cleanUrl);
         }}
       />

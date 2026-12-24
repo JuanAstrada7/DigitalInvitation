@@ -42,3 +42,32 @@ export function CopyIcon() {
     </ActionIcon>
   );
 }
+
+export function PlayIcon() {
+  return (
+    <svg
+      className="action-icon"
+      aria-hidden="true"
+      focusable="false"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+    >
+      <path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l10.6-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14Z" />
+    </svg>
+  );
+}
+
+export function PauseIcon() {
+  return (
+    <svg
+      className="action-icon"
+      aria-hidden="true"
+      focusable="false"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+    >
+      <rect x="6" y="4.5" width="4.5" height="15" rx="1.2" />
+      <rect x="13.5" y="4.5" width="4.5" height="15" rx="1.2" />
+    </svg>
+  );
+}

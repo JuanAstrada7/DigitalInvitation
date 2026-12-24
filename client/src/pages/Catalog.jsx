@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   CATALOG_MODELS,
   EVENT_CATEGORIES,
@@ -95,6 +95,7 @@ function CustomDesignCard({ selectedCategory, models }) {
                   src={model.coverImage}
                   alt=""
                   loading="lazy"
+                  decoding="async"
                   className={`catalog-preview__screen-image ${
                     index === currentIdx
                       ? "catalog-preview__screen-image--active"
@@ -208,6 +209,7 @@ function ModelCoverPreview({ model, onPreview }) {
                 src={model.coverImage}
                 alt=""
                 loading="lazy"
+                decoding="async"
                 onError={() => setImgFailed(true)}
               />
             ) : (
@@ -231,14 +233,52 @@ function ModelCoverPreview({ model, onPreview }) {
 }
 
 export default function Catalog() {
+  const navigate = useNavigate();
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [previewModel, setPreviewModel] = useState(null);
   const previewDialogRef = useRef(null);
+  const navbarRef = useRef(null);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return undefined;
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setMobileMenuOpen(false);
+      }
+    };
+    const handlePointerDown = (event) => {
+      if (navbarRef.current && !navbarRef.current.contains(event.target)) {
+        setMobileMenuOpen(false);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("pointerdown", handlePointerDown);
+    };
+  }, [mobileMenuOpen]);
 
   const openModelPreview = (model) => {
+    const isNarrowMobile =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(max-width: 575.98px)").matches;
+    const canShowNativeDialog =
+      typeof window !== "undefined" &&
+      typeof window.HTMLDialogElement === "function" &&
+      typeof window.HTMLDialogElement.prototype.showModal === "function";
+
+    if (isNarrowMobile || !canShowNativeDialog || !previewDialogRef.current) {
+      navigate(`/${model.demoSlug}`);
+      return;
+    }
+
     setPreviewModel(model);
-    previewDialogRef.current?.showModal();
+    previewDialogRef.current.showModal();
   };
 
   const closeModelPreview = () => {
@@ -259,7 +299,10 @@ export default function Catalog() {
 
   return (
     <div className="app-surface catalog-page">
-      <nav className="navbar navbar-expand-md bg-white py-2 sticky-top catalog-navbar">
+      <nav
+        ref={navbarRef}
+        className="navbar navbar-expand-md bg-white py-2 sticky-top catalog-navbar"
+      >
         <div className="container">
           <Link
             className="navbar-brand"
@@ -375,7 +418,7 @@ export default function Catalog() {
                     key={model.id}
                     className={`catalog-hero-art__card catalog-hero-art__card--${index + 1}`}
                   >
-                    <img src={model.coverImage} alt="" />
+                    <img src={model.coverImage} alt="" loading="lazy" decoding="async" />
                     <div className="catalog-hero-art__caption">
                       <span>{model.name}</span>
                       <small>{model.categoryLabel}</small>

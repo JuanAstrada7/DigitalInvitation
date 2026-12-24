@@ -280,6 +280,7 @@ body {
   width: min(100%, 34rem);
   aspect-ratio: 1.55;
   perspective: 1000px;
+  transform-style: preserve-3d;
   border: 1px solid rgba(95, 67, 45, 0.18);
   border-radius: 0.4rem;
   background: linear-gradient(145deg, #ead9c5, #d9c2a8);
@@ -323,6 +324,7 @@ body {
   clip-path: polygon(0 0, 100% 0, 50% 100%);
   transform-origin: top;
   transition: transform 650ms ease, z-index 0ms 325ms;
+  -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
 }
 
@@ -578,8 +580,44 @@ body {
 }
 
 .invitation-music-player__icon {
-  font-size: 1.05rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
   line-height: 1;
+}
+
+.invitation-music-player__spinner {
+  width: 1.15rem;
+  height: 1.15rem;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: invitation-music-spin 0.75s linear infinite;
+}
+
+@keyframes invitation-music-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.rsvp-stepper {
+  max-width: 11.5rem;
+}
+
+.rsvp-stepper__btn {
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.rsvp-stepper__input {
+  min-height: 44px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .invitation-music-player__hint {
@@ -602,11 +640,18 @@ body {
   animation: invitation-music-hint 3.2s ease-out both;
 }
 
-.invitation-music-player:hover .invitation-music-player__hint,
 .invitation-music-player:focus-within .invitation-music-player__hint {
   transform: translateY(-50%);
   opacity: 1;
   animation: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .invitation-music-player:hover .invitation-music-player__hint {
+    transform: translateY(-50%);
+    opacity: 1;
+    animation: none;
+  }
 }
 
 @keyframes invitation-music-hint {
@@ -781,9 +826,15 @@ body {
   margin: 0;
   padding: 0;
   overflow: hidden;
+  overscroll-behavior: contain;
   border: 0;
   background: transparent;
   color: #fff;
+}
+
+.gallery-lightbox--fallback {
+  z-index: 1080;
+  background: rgba(7, 10, 16, 0.9);
 }
 
 .gallery-lightbox::backdrop {
@@ -799,7 +850,11 @@ body {
   margin: 0 auto;
   grid-template-rows: minmax(0, 1fr) auto;
   align-items: center;
-  padding: 4rem 1rem 1.25rem;
+  padding:
+    calc(4rem + env(safe-area-inset-top, 0px))
+    calc(1rem + env(safe-area-inset-right, 0px))
+    calc(1.25rem + env(safe-area-inset-bottom, 0px))
+    calc(1rem + env(safe-area-inset-left, 0px));
 }
 
 .gallery-lightbox__image {
@@ -845,7 +900,9 @@ body {
   flex-direction: column;
   margin: auto;
   padding: 0;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
   overflow: hidden;
+  overscroll-behavior: contain;
   border: 0;
   border-radius: 1rem;
   background: #fff;
@@ -929,9 +986,11 @@ body {
   transition: box-shadow 0.2s ease, transform 0.2s ease;
 }
 
-.catalog-model-card:hover {
-  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14) !important;
-  transform: translateY(-2px);
+@media (hover: hover) and (pointer: fine) {
+  .catalog-model-card:hover {
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14) !important;
+    transform: translateY(-2px);
+  }
 }
 
 .catalog-preview {
@@ -978,8 +1037,10 @@ body {
   transition: transform 0.2s ease;
 }
 
-.catalog-preview__device-button:hover {
-  transform: translateY(-3px);
+@media (hover: hover) and (pointer: fine) {
+  .catalog-preview__device-button:hover {
+    transform: translateY(-3px);
+  }
 }
 
 .catalog-preview__device::before {
@@ -2010,8 +2071,48 @@ body {
   background-color: #fbfaf6;
 }
 
+/* Evita el auto-zoom de iOS Safari en campos de formulario */
+@media (max-width: 767.98px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  input[type="datetime-local"],
+  input[type="time"] {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+  }
+}
+
 /* Ajustes mobile */
 @media (max-width: 576px) {
+  .invitation-music-player--below-topbar {
+    top: calc(
+      var(--demo-topbar-height, 4rem) + 0.5rem + env(safe-area-inset-top, 0px)
+    );
+  }
+
+  .catalog-navbar__toggle,
+  .gallery-lightbox__close,
+  .model-preview-dialog__close {
+    width: 44px;
+    height: 44px;
+  }
+
+  .request-gallery-remove {
+    min-width: 36px;
+    min-height: 36px;
+    display: grid;
+    place-items: center;
+  }
+
+  .location-action-btn {
+    min-height: 44px;
+  }
+
   .demo-envelope-stage {
     min-height: calc(100vh - 5.5rem);
     min-height: calc(100svh - 5.5rem);
@@ -2055,10 +2156,15 @@ body {
     padding: 1.75rem 0 1.25rem;
   }
 
+  .catalog-hero__actions {
+    flex-wrap: wrap;
+  }
+
   .catalog-hero__actions .btn {
-    padding-right: 0.65rem;
-    padding-left: 0.65rem;
-    font-size: 0.82rem;
+    padding-right: 0.85rem;
+    padding-left: 0.85rem;
+    font-size: 0.86rem;
+    min-height: 44px;
     white-space: nowrap;
   }
 
@@ -2068,7 +2174,6 @@ body {
     font-size: 0.72rem;
   }
 
-  .catalog-hero__benefits span:last-child,
   .catalog-models__intro {
     display: none;
   }
@@ -2087,6 +2192,7 @@ body {
 
   .catalog-category-filter {
     flex: 0 0 auto;
+    min-height: 38px;
     white-space: nowrap;
   }
 
@@ -2101,7 +2207,10 @@ body {
     opacity: 0;
   }
 
-  .invitation-music-player:hover .invitation-music-player__hint,
+  .invitation-music-player__spinner {
+    animation-duration: 2s;
+  }
+
   .invitation-music-player:focus-within .invitation-music-player__hint {
     opacity: 1;
   }

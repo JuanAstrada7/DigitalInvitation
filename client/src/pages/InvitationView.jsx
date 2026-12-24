@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, useSearchParams, Link } from "react-router-dom";
 import Swal from "sweetalert2";
 import Countdown from "../components/Countdown";
@@ -10,6 +10,7 @@ import { CopyIcon } from "../components/ActionIcons";
 import { getTemplateConfig } from "../data/templateThemes";
 import { CATALOG_MODELS, buildWhatsAppOrderUrl } from "../data/catalogModels";
 import { getInvitationBySlug, getPublicAssetUrl } from "../services/api";
+import { copyTextToClipboard } from "../utils/clipboard";
 
 function getHostsMonogram(hosts) {
   if (!Array.isArray(hosts)) return "";
@@ -29,8 +30,8 @@ function GiftRegistrySection({ giftRegistry, theme }) {
 
   const copyValue = async (value, label) => {
     if (!value) return;
-    try {
-      await navigator.clipboard.writeText(value);
+    const copied = await copyTextToClipboard(value);
+    if (copied) {
       Swal.fire({
         icon: "success",
         title: "Copiado",
@@ -38,7 +39,7 @@ function GiftRegistrySection({ giftRegistry, theme }) {
         timer: 1400,
         showConfirmButton: false,
       });
-    } catch {
+    } else {
       Swal.fire({
         icon: "info",
         title: "No se pudo copiar automáticamente",
@@ -212,10 +213,24 @@ function HeroCoverBanner({
 
 function DemoEnvelope({ title, hostsText, formattedDate, onOpened }) {
   const [isOpening, setIsOpening] = useState(false);
+  const finishedRef = useRef(false);
+
+  const finishOpening = () => {
+    if (finishedRef.current) return;
+    finishedRef.current = true;
+    onOpened();
+  };
+
+  useEffect(() => {
+    if (!isOpening) return undefined;
+    // Fallback for mobile WebViews that drop or throttle animationend.
+    const fallbackTimer = window.setTimeout(finishOpening, 1600);
+    return () => window.clearTimeout(fallbackTimer);
+  });
 
   const handleAnimationEnd = (event) => {
     if (event.target === event.currentTarget) {
-      onOpened();
+      finishOpening();
     }
   };
 
@@ -279,6 +294,27 @@ export default function InvitationView() {
   const [openedDemoSlug, setOpenedDemoSlug] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [demoTopBarHeight, setDemoTopBarHeight] = useState(null);
+  const demoTopBarRef = useRef(null);
+
+  useEffect(() => {
+    const node = demoTopBarRef.current;
+    if (!node) return undefined;
+
+    const updateHeight = () => {
+      setDemoTopBarHeight(Math.ceil(node.getBoundingClientRect().height));
+    };
+    updateHeight();
+
+    if (typeof ResizeObserver === "function") {
+      const observer = new ResizeObserver(updateHeight);
+      observer.observe(node);
+      return () => observer.disconnect();
+    }
+
+    window.addEventListener("resize", updateHeight);
+    return () => window.removeEventListener("resize", updateHeight);
+  }, [invitation, loading]);
 
   useEffect(() => {
     async function loadInvitation() {
@@ -394,18 +430,14 @@ export default function InvitationView() {
   const cardPrice = Number(eventData.cardPrice);
   const isWedding = eventData.eventType === "wedding";
 
-  const shareOnWhatsApp = () => {
-    const publicUrl = `${window.location.origin}/${invitation.slug}`;
-    const text = isWedding
-      ? `¡Te invitamos a ${
-          eventData.title || "nuestra celebración"
-        }! Mirá todos los detalles acá: ${publicUrl}`
-      : `¡Te invito a ${
-          eventData.title || "mi evento"
-        }! Mirá todos los detalles acá: ${publicUrl}`;
-    const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
-    window.open(waUrl, "_blank", "noopener,noreferrer");
-  };
+  const shareMessage = isWedding
+    ? `¡Te invitamos a ${
+        eventData.title || "nuestra celebración"
+      }! Mirá todos los detalles acá: ${window.location.origin}/${invitation.slug}`
+    : `¡Te invito a ${
+        eventData.title || "mi evento"
+      }! Mirá todos los detalles acá: ${window.location.origin}/${invitation.slug}`;
+  const shareWhatsAppUrl = `https://wa.me/?text=${encodeURIComponent(shareMessage)}`;
 
   return (
     <div
@@ -414,6 +446,9 @@ export default function InvitationView() {
       }`}
       style={{
         ...theme.pageStyle,
+        ...(demoTopBarHeight
+          ? { "--demo-topbar-height": `${demoTopBarHeight}px` }
+          : {}),
         "--inv-card-background-image": cardBackgroundUrl
           ? `url("${cardBackgroundUrl.replace(/"/g, "%22")}")`
           : "none",
@@ -421,7 +456,8 @@ export default function InvitationView() {
     >
       {isDemo && !isEmbeddedPreview && (
         <div
-          className="bg-dark text-white py-2 px-3 border-bottom border-secondary sticky-top"
+          ref={demoTopBarRef}
+          className="bg-dark text-white py-2 px-3 border-bottom border-secondary sticky-top invitation-demo-topbar"
           style={{ zIndex: 1030 }}
         >
           <div className="container d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -550,13 +586,14 @@ export default function InvitationView() {
                         Plantilla: {templateName}
                       </span>
                       {isActive && (
-                        <button
-                          type="button"
+                        <a
+                          href={shareWhatsAppUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
                           className="btn btn-success btn-sm"
-                          onClick={shareOnWhatsApp}
                         >
                           Compartir por WhatsApp
-                        </button>
+                        </a>
                       )}
                     </div>
                   </div>

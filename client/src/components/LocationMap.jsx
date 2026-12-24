@@ -29,7 +29,15 @@ function formatGoogleCalendarDate(date) {
   return date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
 }
 
-function buildGoogleCalendarUrl({ loc, eventDate, eventTitle }) {
+function escapeIcsText(value) {
+  return String(value || "")
+    .replace(/\\/g, "\\\\")
+    .replace(/;/g, "\\;")
+    .replace(/,/g, "\\,")
+    .replace(/\r?\n/g, "\\n");
+}
+
+function resolveCalendarDates({ loc, eventDate }) {
   const baseDate = eventDate ? new Date(eventDate) : null;
   if (!baseDate || Number.isNaN(baseDate.getTime())) return null;
 
@@ -44,6 +52,13 @@ function buildGoogleCalendarUrl({ loc, eventDate, eventTitle }) {
   const endStr = formatGoogleCalendarDate(end);
   if (!startStr || !endStr) return null;
 
+  return { startStr, endStr };
+}
+
+function buildGoogleCalendarUrl({ loc, eventDate, eventTitle }) {
+  const dates = resolveCalendarDates({ loc, eventDate });
+  if (!dates) return null;
+
   const placeLabel = loc.title || loc.name || "";
   const text = encodeURIComponent(
     [eventTitle, placeLabel].filter(Boolean).join(" — ") || "Evento"
@@ -55,7 +70,50 @@ function buildGoogleCalendarUrl({ loc, eventDate, eventTitle }) {
   );
   const location = encodeURIComponent(loc.address || loc.name || "");
 
-  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${text}&dates=${startStr}/${endStr}&details=${details}&location=${location}`;
+  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${text}&dates=${dates.startStr}/${dates.endStr}&details=${details}&location=${location}`;
+}
+
+function downloadIcsEvent({ loc, eventDate, eventTitle }) {
+  const dates = resolveCalendarDates({ loc, eventDate });
+  if (!dates || typeof window === "undefined") return;
+
+  const placeLabel = loc.title || loc.name || "";
+  const summary = [eventTitle, placeLabel].filter(Boolean).join(" — ") || "Evento";
+  const description = [placeLabel, loc.time ? `Horario: ${loc.time}` : ""]
+    .filter(Boolean)
+    .join(" | ");
+  const location = loc.address || loc.name || "";
+  const uid = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}@chinchindigital`;
+  const nowStr = formatGoogleCalendarDate(new Date());
+
+  const icsLines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Chin Chin Digital//Invitaciones//ES",
+    "CALSCALE:GREGORIAN",
+    "BEGIN:VEVENT",
+    `UID:${uid}`,
+    `DTSTAMP:${nowStr}`,
+    `DTSTART:${dates.startStr}`,
+    `DTEND:${dates.endStr}`,
+    `SUMMARY:${escapeIcsText(summary)}`,
+    description ? `DESCRIPTION:${escapeIcsText(description)}` : "",
+    location ? `LOCATION:${escapeIcsText(location)}` : "",
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ].filter(Boolean);
+
+  const blob = new Blob([`${icsLines.join("\r\n")}\r\n`], {
+    type: "text/calendar;charset=utf-8",
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "evento.ics";
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export default function LocationMap({
@@ -124,14 +182,25 @@ export default function LocationMap({
                       </a>
                     )}
                     {calendarLink && (
-                      <a
-                        href={calendarLink}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="btn btn-outline-secondary btn-sm d-inline-flex align-items-center"
-                      >
-                        Agendar
-                      </a>
+                      <>
+                        <a
+                          href={calendarLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="btn btn-outline-secondary btn-sm d-inline-flex align-items-center location-action-btn"
+                        >
+                          Agendar
+                        </a>
+                        <button
+                          type="button"
+                          className="btn btn-outline-secondary btn-sm d-inline-flex align-items-center location-action-btn"
+                          onClick={() =>
+                            downloadIcsEvent({ loc, eventDate, eventTitle })
+                          }
+                        >
+                          iPhone / .ics
+                        </button>
+                      </>
                     )}
                   </div>
                 )}
