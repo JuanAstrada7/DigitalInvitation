@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import Swal from "sweetalert2";
-import { TEMPLATE_OPTIONS } from "../data/templateThemes";
+import { CATALOG_MODELS } from "../data/catalogModels";
+import { copyTextToClipboard } from "../utils/clipboard";
+import { CopyIcon, WhatsAppIcon } from "../components/ActionIcons";
 import {
   getInvitationBySlug,
   getInvitationForHost,
@@ -66,13 +68,13 @@ function getInvitationStatusClass(status) {
   return "text-bg-warning text-dark";
 }
 
+function isDemoInvitation(invitation) {
+  return invitation.origin === "demo" || invitation.slug?.startsWith("demo-");
+}
+
 function getInvitationOriginLabel(invitation) {
   if (isDemoInvitation(invitation)) return ORIGIN_LABELS.demo;
   return ORIGIN_LABELS[invitation.origin] || ORIGIN_LABELS.unclassified;
-}
-
-function isDemoInvitation(invitation) {
-  return invitation.origin === "demo" || invitation.slug?.startsWith("demo-");
 }
 
 function getOrderStatusOptions(invitation) {
@@ -89,13 +91,47 @@ function getOrderStatusOptions(invitation) {
   return options;
 }
 
+function parseHostsList(rawHosts) {
+  return String(rawHosts || "")
+    .split(/\s*(?:&|,|\s+y\s+|\s+e\s+)\s*/i)
+    .map((host) => host.trim())
+    .filter(Boolean);
+}
+
 function buildClientWhatsAppUrl(rawPhone, text = "") {
-  const digits = String(rawPhone || "").replace(/\D/g, "");
+  let digits = String(rawPhone || "").replace(/\D/g, "");
   if (!digits) return "";
-  const formatted = digits.startsWith("54") ? digits : `549${digits}`;
+  if (digits.startsWith("00")) {
+    digits = digits.slice(2);
+  }
+  if (!digits.startsWith("54")) {
+    digits = digits.replace(/^0+/, "");
+    digits = `549${digits}`;
+  }
   return text
-    ? `https://wa.me/${formatted}?text=${encodeURIComponent(text)}`
-    : `https://wa.me/${formatted}`;
+    ? `https://wa.me/${digits}?text=${encodeURIComponent(text)}`
+    : `https://wa.me/${digits}`;
+}
+
+function formatEventDate(value) {
+  if (!value) return "—";
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return "—";
+  return parsed.toLocaleString("es-AR", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function buildHostPanelUrl(inv) {
+  if (!inv?.slug) return "";
+  const tokenPart = inv.hostToken
+    ? `#token=${encodeURIComponent(inv.hostToken)}`
+    : "";
+  return `${window.location.origin}/panel/${inv.slug}${tokenPart}`;
 }
 
 export default function Dashboard() {
@@ -126,16 +162,17 @@ export default function Dashboard() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [originFilter, setOriginFilter] = useState("");
   const [orderStatusFilter, setOrderStatusFilter] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
   const [loadingOrders, setLoadingOrders] = useState(
     () => Boolean(queryToken || getAdminToken())
   );
   const [currentPage, setCurrentPage] = useState(1);
   const [totalOrders, setTotalOrders] = useState(0);
 
-  // Crear borrador (antes del pago)
+  // Crear borrador manual (usando los 11 modelos reales de CATALOG_MODELS)
   const [slug, setSlug] = useState("");
-  const [templateId, setTemplateId] = useState("Vintage");
-  const [eventType, setEventType] = useState("wedding");
+  const [selectedModelId, setSelectedModelId] = useState(CATALOG_MODELS[0].id);
+  const [eventType, setEventType] = useState(CATALOG_MODELS[0].eventType);
   const [title, setTitle] = useState("");
   const [hostsText, setHostsText] = useState("");
   const [eventDate, setEventDate] = useState("");
@@ -146,6 +183,10 @@ export default function Dashboard() {
   const [draftOrigin, setDraftOrigin] = useState("manual-client");
   const [creating, setCreating] = useState(false);
 
+  const selectedDraftModel =
+    CATALOG_MODELS.find((model) => model.id === selectedModelId) ||
+    CATALOG_MODELS[0];
+
   useEffect(() => {
     if (queryToken) {
       setAdminToken(queryToken);
@@ -153,13 +194,13 @@ export default function Dashboard() {
     }
   }, [queryToken]);
 
-  async function fetchAdminOrders(
+  async function fetchAdminOrders({
     tokenToUse = savedToken,
     filter = statusFilter,
     source = originFilter,
     orderStage = orderStatusFilter,
-    pageToUse = currentPage
-  ) {
+    pageToUse = currentPage,
+  } = {}) {
     if (!tokenToUse) {
       setOrdersList([]);
       setTotalOrders(0);
@@ -178,7 +219,7 @@ export default function Dashboard() {
       const normalized = Array.isArray(result?.items) ? result.items : [];
       setOrdersList(normalized);
       setTotalOrders(Number(result?.total) || 0);
-      if (result?.page && result.page !== currentPage) {
+      if (result?.page && result.page !== pageToUse) {
         setCurrentPage(result.page);
       }
       if (selectedSlug) {
@@ -236,6 +277,46 @@ export default function Dashboard() {
     };
   }, [savedToken, statusFilter, originFilter, orderStatusFilter, currentPage]);
 
+  const filteredOrdersList = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return ordersList;
+    return ordersList.filter((item) => {
+      const haystacks = [
+        item.slug,
+        item.eventData?.title,
+        item.hostContact?.name,
+        item.hostContact?.whatsapp,
+        item.templateId,
+      ];
+      return haystacks.some((val) => String(val || "").toLowerCase().includes(q));
+    });
+  }, [ordersList, searchQuery]);
+
+  const pageSummaryCounts = useMemo(() => {
+    return ordersList.reduce(
+      (acc, item) => {
+        if (item.status === "draft") acc.drafts += 1;
+        if (item.status === "active") acc.active += 1;
+        if (item.orderStatus === "new") acc.newOrders += 1;
+        return acc;
+      },
+      { drafts: 0, active: 0, newOrders: 0 }
+    );
+  }, [ordersList]);
+
+  const hasActiveFilters = Boolean(
+    statusFilter !== "all" || originFilter || orderStatusFilter || searchQuery.trim()
+  );
+
+  function resetAllFilters() {
+    setLoadingOrders(true);
+    setStatusFilter("all");
+    setOriginFilter("");
+    setOrderStatusFilter("");
+    setSearchQuery("");
+    setCurrentPage(1);
+  }
+
   async function selectInvitation(targetOrItem, shouldScroll = false) {
     if (targetOrItem && typeof targetOrItem === "object") {
       setSelectedSlug(targetOrItem.slug);
@@ -280,7 +361,7 @@ export default function Dashboard() {
     setLoadingOrders(true);
     Swal.fire({
       icon: "success",
-      title: "Token guardado",
+      title: "Clave guardada",
       text: "Bandeja de administración habilitada.",
       timer: 1200,
       showConfirmButton: false,
@@ -295,6 +376,28 @@ export default function Dashboard() {
     setTotalOrders(0);
     setLoadingOrders(false);
     setInvitation(null);
+    setSelectedSlug("");
+  }
+
+  async function copyHostPanelLink(inv) {
+    const url = buildHostPanelUrl(inv);
+    if (!url) return;
+    const copied = await copyTextToClipboard(url);
+    if (copied) {
+      Swal.fire({
+        icon: "success",
+        title: "Link del anfitrión copiado",
+        text: url,
+        timer: 1800,
+        showConfirmButton: false,
+      });
+    } else {
+      Swal.fire({
+        icon: "info",
+        title: "Copiá el enlace manualmente",
+        text: url,
+      });
+    }
   }
 
   async function handleCreateDraft(e) {
@@ -310,7 +413,7 @@ export default function Dashboard() {
 
     const payload = {
       slug: slug.trim().toLowerCase(),
-      templateId,
+      templateId: selectedDraftModel.templateId,
       hostContact: {
         name: hostName.trim(),
         whatsapp: hostWhatsapp.trim(),
@@ -319,13 +422,12 @@ export default function Dashboard() {
       eventData: {
         eventType,
         title: title.trim(),
-        hosts: hostsText
-          .split("&")
-          .map((h) => h.trim())
-          .filter(Boolean),
+        hosts: parseHostsList(hostsText),
         eventDate: new Date(eventDate).toISOString(),
         dressCode: dressCode.trim() || "Elegante",
         cardPrice: Number(cardPrice) || 0,
+        coverImage: selectedDraftModel.coverImage || "",
+        cardBackgroundImage: selectedDraftModel.cardBackgroundImage || "",
       },
     };
 
@@ -336,18 +438,19 @@ export default function Dashboard() {
       setInvitation(createdInv);
       setSelectedSlug(createdInv.slug);
 
-      const hostLink = createdInv.hostToken
-        ? `${window.location.origin}/panel/${createdInv.slug}#token=${encodeURIComponent(createdInv.hostToken)}`
-        : `${window.location.origin}/panel/${createdInv.slug}`;
+      const hostLink = buildHostPanelUrl(createdInv);
 
-      Swal.fire({
+      const result = await Swal.fire({
         icon: "success",
         title: "Borrador creado",
-        html: `
-          <p class="mb-2">Demo listo para revisar antes de cobrar.</p>
-          <p class="small text-muted mb-0">Link del anfitrión: <code>${hostLink}</code></p>
-        `,
+        text: `Demo listo para revisar (${createdInv.slug}). Link del anfitrión: ${hostLink}`,
+        showCancelButton: true,
+        confirmButtonText: "Copiar link anfitrión",
+        cancelButtonText: "Cerrar",
       });
+      if (result.isConfirmed) {
+        await copyHostPanelLink(createdInv);
+      }
 
       setSlug("");
       setTitle("");
@@ -355,7 +458,7 @@ export default function Dashboard() {
       setEventDate("");
       setHostName("");
       setHostWhatsapp("");
-      await fetchAdminOrders(savedToken, statusFilter, originFilter);
+      await fetchAdminOrders();
     } catch (err) {
       Swal.fire({
         icon: "error",
@@ -376,7 +479,7 @@ export default function Dashboard() {
       if (invitation?.slug === targetSlug) {
         setInvitation(updated);
       }
-      await fetchAdminOrders(savedToken, statusFilter);
+      await fetchAdminOrders();
       Swal.fire({
         icon: "success",
         title: "Invitación activada",
@@ -411,12 +514,7 @@ export default function Dashboard() {
       if (invitation?.slug === targetSlug) {
         setInvitation(response.invitation);
       }
-      await fetchAdminOrders(
-        savedToken,
-        statusFilter,
-        originFilter,
-        orderStatusFilter
-      );
+      await fetchAdminOrders();
       Swal.fire({
         icon: "success",
         title: "Invitación finalizada",
@@ -450,12 +548,7 @@ export default function Dashboard() {
       if (invitation?.slug === targetSlug) {
         setInvitation(response.invitation);
       }
-      await fetchAdminOrders(
-        savedToken,
-        statusFilter,
-        originFilter,
-        orderStatusFilter
-      );
+      await fetchAdminOrders();
       Swal.fire({
         icon: "success",
         title: "Invitación reactivada",
@@ -489,7 +582,7 @@ export default function Dashboard() {
       if (invitation?.slug === target.slug) {
         setInvitation(response.invitation);
       }
-      await fetchAdminOrders(savedToken, statusFilter, originFilter);
+      await fetchAdminOrders();
       Swal.fire({
         icon: "success",
         title: "Borrador archivado",
@@ -510,7 +603,7 @@ export default function Dashboard() {
       if (invitation?.slug === target.slug) {
         setInvitation(response.invitation);
       }
-      await fetchAdminOrders(savedToken, statusFilter, originFilter);
+      await fetchAdminOrders();
       Swal.fire({
         icon: "success",
         title: "Borrador restaurado",
@@ -546,12 +639,7 @@ export default function Dashboard() {
         setInvitation(null);
         setSelectedSlug("");
       }
-      await fetchAdminOrders(
-        savedToken,
-        statusFilter,
-        originFilter,
-        orderStatusFilter
-      );
+      await fetchAdminOrders();
       Swal.fire({
         icon: "success",
         title: "Borrador eliminado",
@@ -563,12 +651,7 @@ export default function Dashboard() {
         title: "No se pudo completar el borrado",
         text: err.message,
       });
-      await fetchAdminOrders(
-        savedToken,
-        statusFilter,
-        originFilter,
-        orderStatusFilter
-      );
+      await fetchAdminOrders();
     }
   }
 
@@ -590,12 +673,7 @@ export default function Dashboard() {
     try {
       const updated = await updateOrderStatus(invitation.slug, orderStatus);
       setInvitation(updated);
-      await fetchAdminOrders(
-        savedToken,
-        statusFilter,
-        originFilter,
-        orderStatusFilter
-      );
+      await fetchAdminOrders();
       Swal.fire({
         icon: "success",
         title: "Seguimiento actualizado",
@@ -613,22 +691,6 @@ export default function Dashboard() {
     }
   }
 
-  function copyHostPanelLink(inv) {
-    if (!inv?.slug) return;
-    const tokenPart = inv.hostToken
-      ? `#token=${encodeURIComponent(inv.hostToken)}`
-      : "";
-    const url = `${window.location.origin}/panel/${inv.slug}${tokenPart}`;
-    navigator.clipboard?.writeText(url);
-    Swal.fire({
-      icon: "success",
-      title: "Link del anfitrión copiado",
-      text: url,
-      timer: 1800,
-      showConfirmButton: false,
-    });
-  }
-
   const selectedWaUrl = invitation?.hostContact?.whatsapp
     ? buildClientWhatsAppUrl(
         invitation.hostContact.whatsapp,
@@ -642,66 +704,133 @@ export default function Dashboard() {
       )
     : "";
 
+  const selectedLocations = invitation?.locations || {};
+  const locationEntries = Object.entries(selectedLocations).filter(
+    ([, loc]) => loc && (loc.address || loc.time || loc.title)
+  );
+
   return (
-    <div className="app-surface py-5">
-      <div className="container">
-        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div className="app-surface catalog-page panel-page">
+      <nav className="navbar bg-white py-2 sticky-top catalog-navbar">
+        <div className="container d-flex justify-content-between align-items-center gap-2">
+          <Link className="navbar-brand" to="/" aria-label="Chin Chin Digital — Ir al catálogo">
+            <img
+              src="/assets/brand/Logo2.png"
+              alt="Chin Chin Digital Invitaciones"
+              className="catalog-navbar__logo"
+            />
+          </Link>
+          <div className="d-flex align-items-center gap-2">
+            <span className="badge rounded-pill panel-role-badge d-none d-sm-inline-flex">
+              Admin
+            </span>
+            <Link to="/" className="btn btn-outline-dark btn-sm">
+              Ver catálogo
+            </Link>
+          </div>
+        </div>
+      </nav>
+
+      <main className="container py-4 py-lg-5">
+        <header className="mb-4 d-flex flex-wrap justify-content-between align-items-end gap-3">
           <div>
-            <h1 className="h3 mb-1">Administración de Pedidos e Invitaciones</h1>
+            <span className="catalog-section-kicker">Panel interno</span>
+            <h1 className="h3 fw-bold mb-1">
+              Administración de Pedidos e Invitaciones
+            </h1>
             <p className="text-muted mb-0">
-              Revisá solicitudes, creá borradores, activá tras el pago y compartí el panel al cliente
+              Revisá solicitudes, creá borradores, activá tras el pago y compartí
+              el panel al cliente.
             </p>
           </div>
-          <Link to="/" className="btn btn-outline-dark btn-sm">
-            Ver catálogo
-          </Link>
-        </div>
 
-        {/* Token de administrador */}
-        <div className="card border-0 shadow-sm p-4 mb-4">
-          <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-            <h2 className="h6 mb-0">Acceso de administrador</h2>
-            <span
-              className={`badge ${
-                hasAdminToken ? "text-bg-success" : "text-bg-warning text-dark"
-              }`}
-            >
-              {hasAdminToken ? "ADMIN_TOKEN activo" : "Sin clave"}
-            </span>
-          </div>
-          <form className="row g-2 align-items-center" onSubmit={handleSaveAdminToken}>
-            <div className="col-sm-7 col-md-8">
-              <input
-                type="password"
-                className="form-control"
-                placeholder="Ingresá ADMIN_TOKEN..."
-                value={adminTokenInput}
-                onChange={(e) => setAdminTokenInput(e.target.value)}
-              />
-            </div>
-            <div className="col-sm-5 col-md-4 d-flex gap-2">
-              <button type="submit" className="btn btn-dark flex-fill">
-                Guardar clave
+          {hasAdminToken && (
+            <div className="panel-session-bar d-inline-flex align-items-center gap-2">
+              <span className="badge rounded-pill text-bg-success">
+                Sesión admin activa
+              </span>
+              <button
+                type="button"
+                className="btn btn-outline-secondary btn-sm"
+                onClick={handleClearAdminToken}
+              >
+                Salir
               </button>
-              {hasAdminToken && (
-                <button
-                  type="button"
-                  className="btn btn-outline-secondary"
-                  onClick={handleClearAdminToken}
-                >
-                  Salir
-                </button>
-              )}
             </div>
-          </form>
-        </div>
+          )}
+        </header>
+
+        {/* Acceso cuando no hay token */}
+        {!hasAdminToken && (
+          <div className="card border shadow-sm p-4 mb-4 request-section">
+            <h2 className="h6 fw-bold mb-1">Acceso de administrador</h2>
+            <p className="small text-muted mb-3">
+              Ingresá tu clave `ADMIN_TOKEN` para gestionar pedidos e invitaciones.
+            </p>
+            <form className="row g-2 align-items-center" onSubmit={handleSaveAdminToken}>
+              <div className="col-sm-8 col-md-9">
+                <input
+                  type="password"
+                  className="form-control"
+                  placeholder="Ingresá ADMIN_TOKEN..."
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  value={adminTokenInput}
+                  onChange={(e) => setAdminTokenInput(e.target.value)}
+                />
+              </div>
+              <div className="col-sm-4 col-md-3 d-grid">
+                <button type="submit" className="btn btn-primary">
+                  Ingresar
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+
+        {/* Resumen rápido */}
+        {hasAdminToken && (
+          <div className="row g-3 mb-4">
+            <div className="col-6 col-md-3">
+              <div className="card border shadow-sm p-3 text-center panel-kpi-card">
+                <div className="small text-muted">Total en filtro</div>
+                <div className="fs-3 fw-bold panel-kpi-value">{totalOrders}</div>
+              </div>
+            </div>
+            <div className="col-6 col-md-3">
+              <div className="card border shadow-sm p-3 text-center panel-kpi-card">
+                <div className="small text-muted">Nuevos (pág.)</div>
+                <div className="fs-3 fw-bold text-primary">
+                  {pageSummaryCounts.newOrders}
+                </div>
+              </div>
+            </div>
+            <div className="col-6 col-md-3">
+              <div className="card border shadow-sm p-3 text-center panel-kpi-card">
+                <div className="small text-muted">Borradores (pág.)</div>
+                <div className="fs-3 fw-bold text-warning-emphasis">
+                  {pageSummaryCounts.drafts}
+                </div>
+              </div>
+            </div>
+            <div className="col-6 col-md-3">
+              <div className="card border shadow-sm p-3 text-center panel-kpi-card">
+                <div className="small text-muted">Activas (pág.)</div>
+                <div className="fs-3 fw-bold text-success">
+                  {pageSummaryCounts.active}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Bandeja de pedidos */}
         {hasAdminToken && (
-          <div className="card border-0 shadow-sm p-4 mb-4">
+          <div className="card border shadow-sm p-3 p-md-4 mb-4 request-section">
             <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
               <div>
-                <h2 className="h5 mb-0">
+                <h2 className="h5 fw-bold mb-0">
                   Bandeja de pedidos e invitaciones ({totalOrders})
                 </h2>
                 {loadingOrders && (
@@ -709,79 +838,57 @@ export default function Dashboard() {
                 )}
               </div>
 
-              <div className="d-flex flex-wrap gap-1">
+              <div className="d-flex flex-wrap gap-1 align-items-center">
                 <button
                   type="button"
-                  className={`btn btn-sm ${
-                    statusFilter === "all" ? "btn-dark" : "btn-outline-dark"
-                  }`}
-                  onClick={() => {
-                    setLoadingOrders(true);
-                    setStatusFilter("all");
-                    setCurrentPage(1);
-                  }}
+                  className="btn btn-sm btn-outline-secondary me-1"
+                  disabled={loadingOrders}
+                  onClick={() => fetchAdminOrders()}
                 >
-                  Todas
+                  ↻ Refrescar
                 </button>
-                <button
-                  type="button"
-                  className={`btn btn-sm ${
-                    statusFilter === "draft" ? "btn-dark" : "btn-outline-dark"
-                  }`}
-                  onClick={() => {
-                    setLoadingOrders(true);
-                    setStatusFilter("draft");
-                    setCurrentPage(1);
-                  }}
-                >
-                  Borradores
-                </button>
-                <button
-                  type="button"
-                  className={`btn btn-sm ${
-                    statusFilter === "active" ? "btn-dark" : "btn-outline-dark"
-                  }`}
-                  onClick={() => {
-                    setLoadingOrders(true);
-                    setStatusFilter("active");
-                    setCurrentPage(1);
-                  }}
-                >
-                  Activas
-                </button>
-                <button
-                  type="button"
-                  className={`btn btn-sm ${
-                    statusFilter === "expired" ? "btn-dark" : "btn-outline-dark"
-                  }`}
-                  onClick={() => {
-                    setLoadingOrders(true);
-                    setStatusFilter("expired");
-                    setCurrentPage(1);
-                  }}
-                >
-                  Finalizadas
-                </button>
-                <button
-                  type="button"
-                  className={`btn btn-sm ${
-                    statusFilter === "archived"
-                      ? "btn-dark"
-                      : "btn-outline-dark"
-                  }`}
-                  onClick={() => {
-                    setLoadingOrders(true);
-                    setStatusFilter("archived");
-                    setCurrentPage(1);
-                  }}
-                >
-                  Archivadas
-                </button>
+                {[
+                  { id: "all", label: "Todas" },
+                  { id: "draft", label: "Borradores" },
+                  { id: "active", label: "Activas" },
+                  { id: "expired", label: "Finalizadas" },
+                  { id: "archived", label: "Archivadas" },
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    className={`btn btn-sm catalog-category-filter ${
+                      statusFilter === tab.id
+                        ? "catalog-category-filter--active"
+                        : ""
+                    }`}
+                    onClick={() => {
+                      setLoadingOrders(true);
+                      setStatusFilter(tab.id);
+                      setCurrentPage(1);
+                    }}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
               </div>
             </div>
 
-            <div className="row g-2 mb-3">
-              <div className="col-sm-6 col-md-4">
+            <div className="row g-2 mb-3 align-items-end">
+              <div className="col-md-4">
+                <label className="form-label small mb-1" htmlFor="admin-search">
+                  Buscar (evento, cliente, slug o WhatsApp)
+                </label>
+                <input
+                  id="admin-search"
+                  type="search"
+                  className="form-control form-control-sm"
+                  placeholder="Ej. Camila, boda-..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+              </div>
+              <div className="col-sm-6 col-md-3">
                 <label className="form-label small mb-1" htmlFor="origin-filter">
                   Origen
                 </label>
@@ -803,7 +910,7 @@ export default function Dashboard() {
                   ))}
                 </select>
               </div>
-              <div className="col-sm-6 col-md-4">
+              <div className="col-sm-6 col-md-3">
                 <label
                   className="form-label small mb-1"
                   htmlFor="order-status-filter"
@@ -828,15 +935,32 @@ export default function Dashboard() {
                   ))}
                 </select>
               </div>
+              <div className="col-md-2 d-grid">
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-secondary"
+                    onClick={resetAllFilters}
+                  >
+                    Limpiar filtros
+                  </button>
+                )}
+              </div>
             </div>
 
-            {ordersList.length === 0 ? (
+            {searchQuery.trim() && totalOrders > ORDERS_PAGE_SIZE && (
+              <p className="small text-muted mb-2">
+                La búsqueda filtra sobre los resultados de esta página ({ordersList.length}).
+              </p>
+            )}
+
+            {filteredOrdersList.length === 0 ? (
               <p className="text-muted mb-0">
-                No hay solicitudes para mostrar en este filtro.
+                No hay solicitudes para mostrar con estos filtros.
               </p>
             ) : (
               <div className="table-responsive">
-                <table className="table align-middle mb-0">
+                <table className="table align-middle mb-0 panel-table">
                   <thead>
                     <tr>
                       <th>Evento</th>
@@ -849,13 +973,17 @@ export default function Dashboard() {
                     </tr>
                   </thead>
                   <tbody>
-                    {ordersList.map((item) => {
+                    {filteredOrdersList.map((item) => {
                       const waLink = buildClientWhatsAppUrl(
                         item.hostContact?.whatsapp
                       );
+                      const isSelected = selectedSlug === item.slug;
                       return (
-                        <tr key={item._id || item.slug}>
-                          <td>
+                        <tr
+                          key={item._id || item.slug}
+                          className={isSelected ? "panel-table__row--selected" : ""}
+                        >
+                          <td data-label="Evento">
                             <div className="fw-semibold">
                               {item.eventData?.title || item.slug}
                             </div>
@@ -863,8 +991,10 @@ export default function Dashboard() {
                               /{item.slug} • {item.templateId}
                             </small>
                           </td>
-                          <td>{item.hostContact?.name || "—"}</td>
-                          <td>
+                          <td data-label="Cliente">
+                            {item.hostContact?.name || "—"}
+                          </td>
+                          <td data-label="WhatsApp">
                             {waLink ? (
                               <a
                                 href={waLink}
@@ -878,12 +1008,12 @@ export default function Dashboard() {
                               "—"
                             )}
                           </td>
-                          <td>
+                          <td data-label="Origen">
                             <span className="badge text-bg-light border text-dark">
                               {getInvitationOriginLabel(item)}
                             </span>
                           </td>
-                          <td>
+                          <td data-label="Invitación">
                             <span
                               className={`badge ${getInvitationStatusClass(
                                 item.status
@@ -892,14 +1022,14 @@ export default function Dashboard() {
                               {getInvitationStatusLabel(item.status)}
                             </span>
                           </td>
-                          <td>
+                          <td data-label="Seguimiento">
                             <span className="badge text-bg-light border text-dark">
                               {ORDER_STATUS_LABELS[item.orderStatus] ||
                                 ORDER_STATUS_LABELS.unclassified}
                             </span>
                           </td>
-                          <td className="text-end">
-                            <div className="d-inline-flex flex-wrap gap-1">
+                          <td data-label="Acciones" className="text-end">
+                            <div className="d-inline-flex flex-wrap justify-content-end gap-1">
                               <button
                                 type="button"
                                 className="btn btn-sm btn-outline-dark"
@@ -907,42 +1037,6 @@ export default function Dashboard() {
                               >
                                 Ver ficha
                               </button>
-                              {item.status === "draft" && (
-                                <button
-                                  type="button"
-                                  className="btn btn-sm btn-outline-secondary"
-                                  onClick={() => handleArchive(item)}
-                                >
-                                  Archivar
-                                </button>
-                              )}
-                              {item.status === "archived" && (
-                                <>
-                                  <button
-                                    type="button"
-                                    className="btn btn-sm btn-outline-success"
-                                    onClick={() => handleRestore(item)}
-                                  >
-                                    Restaurar
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="btn btn-sm btn-outline-danger"
-                                    onClick={() => handlePurge(item)}
-                                  >
-                                    Eliminar definitivamente
-                                  </button>
-                                </>
-                              )}
-                              {item.status === "purging" && (
-                                <button
-                                  type="button"
-                                  className="btn btn-sm btn-outline-danger"
-                                  onClick={() => handlePurge(item)}
-                                >
-                                  Reintentar borrado
-                                </button>
-                              )}
                               {["draft", "active", "expired"].includes(
                                 item.status
                               ) && (
@@ -957,6 +1051,15 @@ export default function Dashboard() {
                                   Panel cliente
                                 </Link>
                               )}
+                              {item.status === "archived" && (
+                                <button
+                                  type="button"
+                                  className="btn btn-sm btn-outline-success"
+                                  onClick={() => handleRestore(item)}
+                                >
+                                  Restaurar
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -966,6 +1069,7 @@ export default function Dashboard() {
                 </table>
               </div>
             )}
+
             {totalOrders > ORDERS_PAGE_SIZE && (
               <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
                 <small className="text-muted">
@@ -1010,143 +1114,193 @@ export default function Dashboard() {
           </div>
         )}
 
-        {/* Ficha rápida del pedido seleccionado */}
+        {/* Ficha completa del pedido seleccionado */}
         {invitation && (
-          <div ref={actionRef} className="card border-0 shadow-sm p-4 mb-4">
-            <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div ref={actionRef} className="card border shadow-sm p-3 p-md-4 mb-4 request-section">
+            <div className="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
               <div>
-                <span
-                  className={`badge me-2 ${getInvitationStatusClass(
-                    invitation.status
-                  )}`}
-                >
-                  {getInvitationStatusLabel(invitation.status)}
-                </span>
-                <span className="badge text-bg-light border text-dark me-2">
-                  {getInvitationOriginLabel(invitation)}
-                </span>
-                <strong>{invitation.eventData?.title || invitation.slug}</strong>{" "}
-                <span className="text-muted small">
-                  (/{invitation.slug} • {invitation.templateId})
-                </span>
+                <div className="d-flex flex-wrap gap-1 mb-2">
+                  <span
+                    className={`badge ${getInvitationStatusClass(
+                      invitation.status
+                    )}`}
+                  >
+                    {getInvitationStatusLabel(invitation.status)}
+                  </span>
+                  <span className="badge text-bg-light border text-dark">
+                    {getInvitationOriginLabel(invitation)}
+                  </span>
+                  <span className="badge text-bg-light border text-dark">
+                    {invitation.templateId}
+                  </span>
+                </div>
+                <h2 className="h5 fw-bold mb-0">
+                  {invitation.eventData?.title || invitation.slug}
+                </h2>
+                <small className="text-muted">/{invitation.slug}</small>
               </div>
+              <button
+                type="button"
+                className="btn btn-outline-secondary btn-sm"
+                onClick={() => {
+                  setInvitation(null);
+                  setSelectedSlug("");
+                }}
+              >
+                Cerrar ficha
+              </button>
+            </div>
 
-              <div className="d-flex flex-wrap gap-2">
-                {selectedWaUrl &&
-                  ["draft", "active"].includes(invitation.status) && (
+            {/* Datos operativos completos del pedido */}
+            <div className="panel-detail-grid row g-2 small mb-3">
+              <div className="col-sm-6 col-lg-3">
+                <div className="panel-detail-item">
+                  <span className="text-muted d-block">Cliente</span>
+                  <strong>{invitation.hostContact?.name || "—"}</strong>
+                </div>
+              </div>
+              <div className="col-sm-6 col-lg-3">
+                <div className="panel-detail-item">
+                  <span className="text-muted d-block">WhatsApp</span>
+                  {selectedWaUrl ? (
                     <a
                       href={selectedWaUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="btn btn-success btn-sm"
+                      className="text-success fw-semibold text-decoration-none"
                     >
-                      {invitation.status === "active"
-                        ? "Enviar invitación por WhatsApp"
-                        : "Enviar demo por WhatsApp"}
+                      {invitation.hostContact.whatsapp} ↗
                     </a>
+                  ) : (
+                    <strong>—</strong>
                   )}
-                {invitation.status === "draft" && hasAdminToken && (
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    disabled={activating}
-                    onClick={() => handleActivate(invitation.slug)}
-                  >
-                    {activating ? "Activando..." : "Activar tras pago"}
-                  </button>
-                )}
-                {invitation.status === "active" &&
-                  hasAdminToken &&
-                  !isDemoInvitation(invitation) && (
-                    <button
-                      type="button"
-                      className="btn btn-outline-secondary btn-sm"
-                      disabled={changingVisibility}
-                      onClick={() =>
-                        handleFinalizeInvitation(invitation.slug)
-                      }
-                    >
-                      {changingVisibility
-                        ? "Finalizando..."
-                        : "Finalizar invitación"}
-                    </button>
-                  )}
-                {invitation.status === "expired" &&
-                  hasAdminToken &&
-                  !isDemoInvitation(invitation) && (
-                    <button
-                      type="button"
-                      className="btn btn-outline-success btn-sm"
-                      disabled={changingVisibility}
-                      onClick={() =>
-                        handleReactivateInvitation(invitation.slug)
-                      }
-                    >
-                      {changingVisibility
-                        ? "Reactivando..."
-                        : "Reactivar invitación"}
-                    </button>
-                  )}
-                {invitation.status === "draft" && hasAdminToken && (
-                  <button
-                    type="button"
-                    className="btn btn-outline-secondary btn-sm"
-                    onClick={() => handleArchive(invitation)}
-                  >
-                    Archivar borrador
-                  </button>
-                )}
-                {invitation.status === "archived" && hasAdminToken && (
-                  <>
-                    <button
-                      type="button"
-                      className="btn btn-outline-success btn-sm"
-                      onClick={() => handleRestore(invitation)}
-                    >
-                      Restaurar borrador
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-outline-danger btn-sm"
-                      onClick={() => handlePurge(invitation)}
-                    >
-                      Eliminar definitivamente
-                    </button>
-                  </>
-                )}
-                {invitation.status === "purging" && hasAdminToken && (
-                  <button
-                    type="button"
-                    className="btn btn-outline-danger btn-sm"
-                    onClick={() => handlePurge(invitation)}
-                  >
-                    Reintentar borrado
-                  </button>
-                )}
-                {["draft", "active", "expired"].includes(
-                  invitation.status
-                ) && (
-                  <>
-                    <button
-                      type="button"
-                      className="btn btn-outline-secondary btn-sm"
-                      onClick={() => copyHostPanelLink(invitation)}
-                    >
-                      Copiar link anfitrión
-                    </button>
-                    {["draft", "active"].includes(invitation.status) && (
-                      <Link
-                        to={`/${invitation.slug}`}
-                        className="btn btn-dark btn-sm"
-                      >
-                        Abrir demo / invitación
-                      </Link>
-                    )}
-                  </>
-                )}
+                </div>
               </div>
+              <div className="col-sm-6 col-lg-3">
+                <div className="panel-detail-item">
+                  <span className="text-muted d-block">Fecha y hora</span>
+                  <strong>{formatEventDate(invitation.eventData?.eventDate)}</strong>
+                </div>
+              </div>
+              <div className="col-sm-6 col-lg-3">
+                <div className="panel-detail-item">
+                  <span className="text-muted d-block">Dress code / Tarjeta</span>
+                  <strong>
+                    {invitation.eventData?.dressCode || "Elegante"}
+                    {Number(invitation.eventData?.cardPrice) > 0
+                      ? ` • $${Number(invitation.eventData.cardPrice).toLocaleString("es-AR")}`
+                      : ""}
+                  </strong>
+                </div>
+              </div>
+              {locationEntries.length > 0 && (
+                <div className="col-12">
+                  <div className="panel-detail-item">
+                    <span className="text-muted d-block mb-1">Ubicaciones</span>
+                    {locationEntries.map(([key, loc]) => (
+                      <div key={key}>
+                        <strong>{loc.title || key}:</strong>{" "}
+                        {loc.address || "Dirección pendiente"}
+                        {loc.time ? ` (${loc.time} hs)` : ""}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {invitation.giftRegistry?.enabled && (
+                <div className="col-12">
+                  <div className="panel-detail-item">
+                    <span className="text-muted d-block mb-1">Mesa de regalos</span>
+                    {invitation.giftRegistry.alias && (
+                      <div>
+                        <strong>Alias:</strong> {invitation.giftRegistry.alias}
+                      </div>
+                    )}
+                    {invitation.giftRegistry.cbu && (
+                      <div>
+                        <strong>CBU / CVU:</strong> {invitation.giftRegistry.cbu}
+                      </div>
+                    )}
+                    {invitation.giftRegistry.message && (
+                      <div className="text-muted">
+                        {invitation.giftRegistry.message}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
 
+            {(invitation.productionNotes?.musicReference ||
+              invitation.productionNotes?.photosReference) && (
+              <div className="panel-detail-item small mb-3">
+                <div className="fw-semibold text-muted mb-1">
+                  Notas de armado del cliente
+                </div>
+                {invitation.productionNotes?.musicReference && (
+                  <div>
+                    <strong>Música:</strong>{" "}
+                    {invitation.productionNotes.musicReference}
+                  </div>
+                )}
+                {invitation.productionNotes?.photosReference && (
+                  <div>
+                    <strong>Notas / Fotos:</strong>{" "}
+                    {invitation.productionNotes.photosReference}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Acciones principales */}
+            <div className="d-flex flex-wrap gap-2 pt-3 border-top">
+              {selectedWaUrl &&
+                ["draft", "active"].includes(invitation.status) && (
+                  <a
+                    href={selectedWaUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn btn-success btn-sm d-inline-flex align-items-center gap-1"
+                  >
+                    <WhatsAppIcon />
+                    {invitation.status === "active"
+                      ? "Enviar invitación"
+                      : "Enviar demo"}
+                  </a>
+                )}
+              {invitation.status === "draft" && hasAdminToken && (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  disabled={activating}
+                  onClick={() => handleActivate(invitation.slug)}
+                >
+                  {activating ? "Activando..." : "Activar tras pago"}
+                </button>
+              )}
+              {["draft", "active", "expired"].includes(invitation.status) && (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1"
+                    onClick={() => copyHostPanelLink(invitation)}
+                  >
+                    <CopyIcon />
+                    Copiar link anfitrión
+                  </button>
+                  {["draft", "active"].includes(invitation.status) && (
+                    <Link
+                      to={`/${invitation.slug}`}
+                      className="btn btn-dark btn-sm"
+                    >
+                      Abrir demo / invitación
+                    </Link>
+                  )}
+                </>
+              )}
+            </div>
+
+            {/* Seguimiento del pedido */}
             {hasAdminToken &&
               !["test", "demo"].includes(invitation.origin) &&
               !isDemoInvitation(invitation) &&
@@ -1176,191 +1330,267 @@ export default function Dashboard() {
                     ))}
                   </select>
                   <small className="text-muted">
-                    Este seguimiento describe el pedido y es independiente de si
-                    la invitación está en borrador o activa; cerrarlo no desactiva
-                    el enlace público.
+                    Es independiente de si la invitación está en borrador o activa;
+                    cerrarlo no desactiva el enlace público.
                   </small>
                 </div>
               )}
 
-            {(invitation.productionNotes?.musicReference ||
-              invitation.productionNotes?.photosReference) && (
-              <div className="mt-3 pt-3 border-top small">
-                <div className="fw-semibold text-muted mb-1">
-                  Notas de armado del cliente:
-                </div>
-                {invitation.productionNotes?.musicReference && (
-                  <div>
-                    <strong>Música:</strong>{" "}
-                    {invitation.productionNotes.musicReference}
-                  </div>
+            {/* Acciones de ciclo de vida / destructivas separadas */}
+            {hasAdminToken && (
+              <div className="d-flex flex-wrap gap-2 mt-3 pt-3 border-top">
+                {invitation.status === "active" && !isDemoInvitation(invitation) && (
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary btn-sm"
+                    disabled={changingVisibility}
+                    onClick={() => handleFinalizeInvitation(invitation.slug)}
+                  >
+                    {changingVisibility ? "Finalizando..." : "Finalizar invitación"}
+                  </button>
                 )}
-                {invitation.productionNotes?.photosReference && (
-                  <div>
-                    <strong>Fotos / Drive:</strong>{" "}
-                    {invitation.productionNotes.photosReference}
-                  </div>
+                {invitation.status === "expired" && !isDemoInvitation(invitation) && (
+                  <button
+                    type="button"
+                    className="btn btn-outline-success btn-sm"
+                    disabled={changingVisibility}
+                    onClick={() => handleReactivateInvitation(invitation.slug)}
+                  >
+                    {changingVisibility ? "Reactivando..." : "Reactivar invitación"}
+                  </button>
+                )}
+                {invitation.status === "draft" && (
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary btn-sm"
+                    onClick={() => handleArchive(invitation)}
+                  >
+                    Archivar borrador
+                  </button>
+                )}
+                {invitation.status === "archived" && (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn-outline-success btn-sm"
+                      onClick={() => handleRestore(invitation)}
+                    >
+                      Restaurar borrador
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-outline-danger btn-sm"
+                      onClick={() => handlePurge(invitation)}
+                    >
+                      Eliminar definitivamente
+                    </button>
+                  </>
+                )}
+                {invitation.status === "purging" && (
+                  <button
+                    type="button"
+                    className="btn btn-outline-danger btn-sm"
+                    onClick={() => handlePurge(invitation)}
+                  >
+                    Reintentar borrado
+                  </button>
                 )}
               </div>
             )}
           </div>
         )}
 
-        {/* Crear borrador rápido */}
-        {hasAdminToken ? (
-          <div className="card border-0 shadow-sm p-4">
-            <h2 className="h5 mb-2">Crear borrador manual</h2>
+        {/* Crear borrador manual */}
+        {hasAdminToken && (
+          <div className="card border shadow-sm p-3 p-md-4 request-section">
+            <h2 className="h5 fw-bold mb-1">Crear borrador manual</h2>
             <p className="small text-muted mb-3">
-              Elegí si es para un cliente o una prueba. Ambos quedan guardados en
-              la bandeja y podés archivarlos después.
+              Elegí un modelo real para conservar su portada y fondo. Podés
+              archivarlo o eliminarlo después si es de prueba.
             </p>
             <form onSubmit={handleCreateDraft}>
-            <div className="mb-3">
-              <label className="form-label" htmlFor="draft-origin">
-                Este borrador es para
-              </label>
-              <select
-                id="draft-origin"
-                className="form-select"
-                value={draftOrigin}
-                onChange={(e) => setDraftOrigin(e.target.value)}
+              <div className="row g-3 mb-3">
+                <div className="col-md-4">
+                  <label className="form-label" htmlFor="draft-origin">
+                    Este borrador es para
+                  </label>
+                  <select
+                    id="draft-origin"
+                    className="form-select"
+                    value={draftOrigin}
+                    onChange={(e) => setDraftOrigin(e.target.value)}
+                  >
+                    <option value="manual-client">Un cliente</option>
+                    <option value="test">Una prueba</option>
+                  </select>
+                </div>
+                <div className="col-md-4">
+                  <label className="form-label" htmlFor="draft-model">
+                    Modelo
+                  </label>
+                  <select
+                    id="draft-model"
+                    className="form-select"
+                    value={selectedModelId}
+                    onChange={(e) => {
+                      const nextModel = CATALOG_MODELS.find(
+                        (model) => model.id === e.target.value
+                      );
+                      setSelectedModelId(e.target.value);
+                      if (nextModel) setEventType(nextModel.eventType);
+                    }}
+                  >
+                    {CATALOG_MODELS.map((model) => (
+                      <option key={model.id} value={model.id}>
+                        {model.name} ({model.categoryLabel} • {model.templateId})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="col-md-4">
+                  <label className="form-label" htmlFor="draft-event-type">
+                    Tipo de evento
+                  </label>
+                  <select
+                    id="draft-event-type"
+                    className="form-select"
+                    value={eventType}
+                    onChange={(e) => setEventType(e.target.value)}
+                  >
+                    <option value="wedding">Casamiento</option>
+                    <option value="quinceanera">15 Años</option>
+                    <option value="communion">Comunión / Bautismo</option>
+                    <option value="birthday">Cumpleaños / Otro</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="row g-3 mb-3">
+                <div className="col-md-4">
+                  <label className="form-label" htmlFor="draft-slug">
+                    Slug *
+                  </label>
+                  <input
+                    id="draft-slug"
+                    type="text"
+                    className="form-control"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    placeholder="Ej. boda-camila-y-tomas"
+                    value={slug}
+                    onChange={(e) => setSlug(e.target.value)}
+                  />
+                </div>
+                <div className="col-md-4">
+                  <label className="form-label" htmlFor="draft-title">
+                    Título del evento *
+                  </label>
+                  <input
+                    id="draft-title"
+                    type="text"
+                    className="form-control"
+                    placeholder="Ej. Boda Camila & Tomás"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                  />
+                </div>
+                <div className="col-md-4">
+                  <label className="form-label" htmlFor="draft-hosts">
+                    Anfitriones
+                  </label>
+                  <input
+                    id="draft-hosts"
+                    type="text"
+                    className="form-control"
+                    placeholder="Ej. Camila y Tomás"
+                    value={hostsText}
+                    onChange={(e) => setHostsText(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="row g-3 mb-3">
+                <div className="col-md-6">
+                  <label className="form-label" htmlFor="draft-date">
+                    Fecha y hora *
+                  </label>
+                  <input
+                    id="draft-date"
+                    type="datetime-local"
+                    className="form-control"
+                    value={eventDate}
+                    onChange={(e) => setEventDate(e.target.value)}
+                  />
+                </div>
+                <div className="col-md-3">
+                  <label className="form-label" htmlFor="draft-dress">
+                    Dress Code
+                  </label>
+                  <input
+                    id="draft-dress"
+                    type="text"
+                    className="form-control"
+                    value={dressCode}
+                    onChange={(e) => setDressCode(e.target.value)}
+                  />
+                </div>
+                <div className="col-md-3">
+                  <label className="form-label" htmlFor="draft-price">
+                    Valor tarjeta ($)
+                  </label>
+                  <input
+                    id="draft-price"
+                    type="number"
+                    min="0"
+                    inputMode="numeric"
+                    className="form-control"
+                    value={cardPrice}
+                    onChange={(e) => setCardPrice(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="row g-3 mb-4">
+                <div className="col-md-6">
+                  <label className="form-label" htmlFor="draft-host-name">
+                    Nombre del cliente
+                  </label>
+                  <input
+                    id="draft-host-name"
+                    type="text"
+                    className="form-control"
+                    placeholder="Ej. Camila"
+                    value={hostName}
+                    onChange={(e) => setHostName(e.target.value)}
+                  />
+                </div>
+                <div className="col-md-6">
+                  <label className="form-label" htmlFor="draft-host-wa">
+                    WhatsApp del cliente
+                  </label>
+                  <input
+                    id="draft-host-wa"
+                    type="tel"
+                    className="form-control"
+                    placeholder="Ej. 351 123 4567"
+                    value={hostWhatsapp}
+                    onChange={(e) => setHostWhatsapp(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={creating || loadingInv}
               >
-                <option value="manual-client">Un cliente</option>
-                <option value="test">Una prueba</option>
-              </select>
-            </div>
-            <div className="row g-3 mb-3">
-              <div className="col-md-4">
-                <label className="form-label">Slug *</label>
-                <input
-                  type="text"
-                  className="form-control"
-                  placeholder="Ej. boda-camila-y-tomas"
-                  value={slug}
-                  onChange={(e) => setSlug(e.target.value)}
-                />
-              </div>
-              <div className="col-md-4">
-                <label className="form-label">Plantilla</label>
-                <select
-                  className="form-select"
-                  value={templateId}
-                  onChange={(e) => setTemplateId(e.target.value)}
-                >
-                  {TEMPLATE_OPTIONS.map((tpl) => (
-                    <option key={tpl.id} value={tpl.id}>
-                      {tpl.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="col-md-4">
-                <label className="form-label">Tipo de evento</label>
-                <select
-                  className="form-select"
-                  value={eventType}
-                  onChange={(e) => setEventType(e.target.value)}
-                >
-                  <option value="wedding">Casamiento</option>
-                  <option value="quinceanera">15 Años</option>
-                  <option value="communion">Comunión / Bautismo</option>
-                  <option value="birthday">Cumpleaños / Otro</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="row g-3 mb-3">
-              <div className="col-md-6">
-                <label className="form-label">Título del evento *</label>
-                <input
-                  type="text"
-                  className="form-control"
-                  placeholder="Ej. Boda Camila & Tomás"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                />
-              </div>
-              <div className="col-md-6">
-                <label className="form-label">Anfitriones (separados por &)</label>
-                <input
-                  type="text"
-                  className="form-control"
-                  placeholder="Ej. Camila & Tomás"
-                  value={hostsText}
-                  onChange={(e) => setHostsText(e.target.value)}
-                />
-              </div>
-            </div>
-
-            <div className="row g-3 mb-3">
-              <div className="col-md-6">
-                <label className="form-label">Fecha y hora *</label>
-                <input
-                  type="datetime-local"
-                  className="form-control"
-                  value={eventDate}
-                  onChange={(e) => setEventDate(e.target.value)}
-                />
-              </div>
-              <div className="col-md-3">
-                <label className="form-label">Dress Code</label>
-                <input
-                  type="text"
-                  className="form-control"
-                  value={dressCode}
-                  onChange={(e) => setDressCode(e.target.value)}
-                />
-              </div>
-              <div className="col-md-3">
-                <label className="form-label">Valor tarjeta ($)</label>
-                <input
-                  type="number"
-                  min="0"
-                  className="form-control"
-                  value={cardPrice}
-                  onChange={(e) => setCardPrice(e.target.value)}
-                />
-              </div>
-            </div>
-
-            <div className="row g-3 mb-4">
-              <div className="col-md-6">
-                <label className="form-label">Nombre del cliente</label>
-                <input
-                  type="text"
-                  className="form-control"
-                  placeholder="Ej. Camila"
-                  value={hostName}
-                  onChange={(e) => setHostName(e.target.value)}
-                />
-              </div>
-              <div className="col-md-6">
-                <label className="form-label">WhatsApp del cliente</label>
-                <input
-                  type="text"
-                  className="form-control"
-                  placeholder="Ej. 5493510000000"
-                  value={hostWhatsapp}
-                  onChange={(e) => setHostWhatsapp(e.target.value)}
-                />
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              className="btn btn-dark"
-              disabled={creating || loadingInv}
-            >
-              {creating ? "Creando borrador..." : "Crear borrador"}
-            </button>
+                {creating ? "Creando borrador..." : "Crear borrador"}
+              </button>
             </form>
           </div>
-        ) : (
-          <p className="text-muted small">
-            Ingresá la clave de administrador para crear borradores manuales.
-          </p>
         )}
-      </div>
+      </main>
     </div>
   );
 }

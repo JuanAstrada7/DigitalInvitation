@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import Swal from "sweetalert2";
+import { copyTextToClipboard } from "../utils/clipboard";
+import { CopyIcon, WhatsAppIcon } from "../components/ActionIcons";
 import {
   getInvitationBySlug,
   getInvitationForHost,
@@ -8,6 +10,7 @@ import {
   getGuestsBySlug,
   updateGuestPayment,
   getGuestsExportUrl,
+  getPublicAssetUrl,
   getAdminToken,
   clearTokenFromUrl,
 } from "../services/api";
@@ -54,19 +57,78 @@ function toDatetimeLocalValue(isoDate) {
   return new Date(date.getTime() - offsetMs).toISOString().slice(0, 16);
 }
 
-function formatGalleryForInput(galleryImages) {
-  if (!Array.isArray(galleryImages) || galleryImages.length === 0) return "";
+function normalizeGalleryArray(galleryImages) {
+  if (!Array.isArray(galleryImages)) return [];
   return galleryImages
-    .map((item) => (typeof item === "string" ? item : item?.url || ""))
-    .filter(Boolean)
-    .join("\n");
+    .map((item) => (typeof item === "string" ? item.trim() : String(item?.url || "").trim()))
+    .filter(Boolean);
+}
+
+function parseHostsList(rawHosts) {
+  return String(rawHosts || "")
+    .split(/\s*(?:&|,|\s+y\s+|\s+e\s+)\s*/i)
+    .map((host) => host.trim())
+    .filter(Boolean);
+}
+
+function getStatusBadgeInfo(status) {
+  if (status === "active") {
+    return { label: "Invitación activa", className: "text-bg-success" };
+  }
+  if (status === "expired") {
+    return { label: "Invitación finalizada", className: "text-bg-secondary" };
+  }
+  if (status === "archived") {
+    return { label: "Borrador archivado", className: "text-bg-dark" };
+  }
+  return { label: "Borrador en revisión", className: "text-bg-warning text-dark" };
+}
+
+function getLocationLabels(eventType) {
+  if (eventType === "birthday") {
+    return {
+      firstTitle: "Encuentro previo",
+      firstAddress: "Punto de encuentro / Previa (opcional)",
+      firstMap: "Link Google Maps Encuentro (opcional)",
+      secondTitle: "Lugar del festejo",
+      secondAddress: "Salón / Lugar del festejo (nombre y dirección)",
+      secondMap: "Link Google Maps Festejo (opcional)",
+    };
+  }
+  if (eventType === "quinceanera") {
+    return {
+      firstTitle: "Recepción / Ceremonia previa",
+      firstAddress: "Recepción / Ceremonia previa (opcional)",
+      firstMap: "Link Google Maps Recepción (opcional)",
+      secondTitle: "Salón / Fiesta",
+      secondAddress: "Salón / Fiesta (nombre y dirección)",
+      secondMap: "Link Google Maps Fiesta (opcional)",
+    };
+  }
+  return {
+    firstTitle: "Ceremonia / Iglesia",
+    firstAddress: "Ceremonia / Iglesia (nombre y dirección)",
+    firstMap: "Link Google Maps Ceremonia (opcional)",
+    secondTitle: "Salón / Fiesta",
+    secondAddress: "Salón / Fiesta (nombre y dirección)",
+    secondMap: "Link Google Maps Fiesta (opcional)",
+  };
 }
 
 function GuestPaymentRow({ guest, slug, token, onSaved }) {
-  const [status, setStatus] = useState(guest.cardPayment?.status || "pending");
-  const [amountPaid, setAmountPaid] = useState(guest.cardPayment?.amountPaid ?? 0);
-  const [notes, setNotes] = useState(guest.cardPayment?.notes || "");
+  const initialStatus = guest.cardPayment?.status || "pending";
+  const initialAmount = String(guest.cardPayment?.amountPaid ?? 0);
+  const initialNotes = guest.cardPayment?.notes || "";
+
+  const [status, setStatus] = useState(initialStatus);
+  const [amountPaid, setAmountPaid] = useState(initialAmount);
+  const [notes, setNotes] = useState(initialNotes);
   const [saving, setSaving] = useState(false);
+
+  const isDirty =
+    status !== initialStatus ||
+    String(Number(amountPaid) || 0) !== String(Number(initialAmount) || 0) ||
+    notes !== initialNotes;
 
   const totalPeople = guest.attending ? 1 + (Number(guest.companions) || 0) : 0;
 
@@ -103,19 +165,31 @@ function GuestPaymentRow({ guest, slug, token, onSaved }) {
   }
 
   return (
-    <tr>
-      <td>
-        <div className="fw-semibold">{guest.fullName}</div>
+    <tr className={isDirty ? "panel-row--dirty" : ""}>
+      <td data-label="Invitado">
+        <div className="fw-semibold d-flex flex-wrap align-items-center gap-1">
+          <span>{guest.fullName}</span>
+          {isDirty && (
+            <span className="badge rounded-pill panel-unsaved-badge">
+              Sin guardar
+            </span>
+          )}
+        </div>
         {guest.dietaryRestrictions && (
           <div className="small text-warning-emphasis">
             Dieta: {guest.dietaryRestrictions}
+          </div>
+        )}
+        {guest.songRequest && (
+          <div className="small text-primary-emphasis">
+            Canción: {guest.songRequest}
           </div>
         )}
         {guest.message && (
           <div className="small text-muted">"{guest.message}"</div>
         )}
       </td>
-      <td>
+      <td data-label="Asistencia">
         <span
           className={`badge ${
             guest.attending ? "text-bg-success" : "text-bg-secondary"
@@ -124,7 +198,7 @@ function GuestPaymentRow({ guest, slug, token, onSaved }) {
           {guest.attending ? "Asiste" : "No asiste"}
         </span>
       </td>
-      <td>
+      <td data-label="Personas">
         {guest.attending ? (
           <>
             {totalPeople}{" "}
@@ -136,7 +210,7 @@ function GuestPaymentRow({ guest, slug, token, onSaved }) {
           0
         )}
       </td>
-      <td style={{ minWidth: "135px" }}>
+      <td data-label="Estado tarjeta" style={{ minWidth: "135px" }}>
         <select
           className="form-select form-select-sm"
           value={status}
@@ -149,17 +223,18 @@ function GuestPaymentRow({ guest, slug, token, onSaved }) {
           ))}
         </select>
       </td>
-      <td style={{ minWidth: "120px" }}>
+      <td data-label="Abonado ($)" style={{ minWidth: "120px" }}>
         <input
           type="number"
           min="0"
           step="100"
+          inputMode="numeric"
           className="form-control form-control-sm"
           value={amountPaid}
           onChange={(e) => setAmountPaid(e.target.value)}
         />
       </td>
-      <td style={{ minWidth: "150px" }}>
+      <td data-label="Notas" style={{ minWidth: "150px" }}>
         <input
           type="text"
           className="form-control form-control-sm"
@@ -168,10 +243,12 @@ function GuestPaymentRow({ guest, slug, token, onSaved }) {
           onChange={(e) => setNotes(e.target.value)}
         />
       </td>
-      <td>
+      <td data-label="Acción">
         <button
           type="button"
-          className="btn btn-sm btn-outline-dark"
+          className={`btn btn-sm ${
+            isDirty ? "btn-primary" : "btn-outline-dark"
+          }`}
           disabled={saving}
           onClick={handleSavePayment}
         >
@@ -198,8 +275,14 @@ export default function HostPanel() {
 
   const [invitation, setInvitation] = useState(null);
   const [guestsData, setGuestsData] = useState({ summary: null, guests: [] });
+  const [guestsError, setGuestsError] = useState("");
+  const [tokenError, setTokenError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [verifyingToken, setVerifyingToken] = useState(false);
   const [exportingCsv, setExportingCsv] = useState(false);
+
+  const [guestSearch, setGuestSearch] = useState("");
+  const [guestFilter, setGuestFilter] = useState("all");
 
   const [savedToken, setSavedToken] = useState(resolveInitialToken);
   const [tokenInput, setTokenInput] = useState(resolveInitialToken);
@@ -213,16 +296,19 @@ export default function HostPanel() {
   const [editCardPrice, setEditCardPrice] = useState(0);
   const [editWelcomeMessage, setEditWelcomeMessage] = useState("");
   const [editMusicUrl, setEditMusicUrl] = useState("");
-  const [editGalleryText, setEditGalleryText] = useState("");
+  const [editGalleryImages, setEditGalleryImages] = useState([]);
+  const [newGalleryUrl, setNewGalleryUrl] = useState("");
   const [editGiftEnabled, setEditGiftEnabled] = useState(false);
   const [editGiftMessage, setEditGiftMessage] = useState("");
   const [editGiftAlias, setEditGiftAlias] = useState("");
   const [editGiftCbu, setEditGiftCbu] = useState("");
 
-  // Ubicaciones en campos amigables
+  // Ubicaciones en campos amigables (con horarios!)
   const [ceremonyAddress, setCeremonyAddress] = useState("");
+  const [ceremonyTime, setCeremonyTime] = useState("");
   const [ceremonyMapUrl, setCeremonyMapUrl] = useState("");
   const [partyAddress, setPartyAddress] = useState("");
+  const [partyTime, setPartyTime] = useState("");
   const [partyMapUrl, setPartyMapUrl] = useState("");
 
   const [savingEdit, setSavingEdit] = useState(false);
@@ -240,33 +326,47 @@ export default function HostPanel() {
     setEditCardPrice(ev.cardPrice ?? 0);
     setEditWelcomeMessage(ev.welcomeMessage || "");
     setEditMusicUrl(ev.musicUrl || "");
-    setEditGalleryText(formatGalleryForInput(ev.galleryImages));
+    setEditGalleryImages(normalizeGalleryArray(ev.galleryImages));
+    setNewGalleryUrl("");
     setEditGiftEnabled(Boolean(gift.enabled));
     setEditGiftMessage(gift.message || "");
     setEditGiftAlias(gift.alias || "");
     setEditGiftCbu(gift.cbu || "");
 
     setCeremonyAddress(loc.ceremony?.address || "");
+    setCeremonyTime(loc.ceremony?.time || "");
     setCeremonyMapUrl(loc.ceremony?.mapUrl || "");
     setPartyAddress(loc.party?.address || "");
+    setPartyTime(loc.party?.time || "");
     setPartyMapUrl(loc.party?.mapUrl || "");
   }, []);
 
-  const loadGuests = useCallback(async (tokenToUse) => {
-    if (!slug || !tokenToUse) {
-      setGuestsData({ summary: null, guests: [] });
-      return;
-    }
-    try {
-      const data = await getGuestsBySlug(slug, tokenToUse);
-      setGuestsData({
-        summary: data.summary || null,
-        guests: Array.isArray(data.guests) ? data.guests : [],
-      });
-    } catch {
-      setGuestsData({ summary: null, guests: [] });
-    }
-  }, [slug]);
+  const loadGuests = useCallback(
+    async (tokenToUse) => {
+      if (!slug || !tokenToUse) {
+        setGuestsData({ summary: null, guests: [] });
+        setGuestsError("");
+        return { ok: false, error: "" };
+      }
+      try {
+        const data = await getGuestsBySlug(slug, tokenToUse);
+        setGuestsData({
+          summary: data.summary || null,
+          guests: Array.isArray(data.guests) ? data.guests : [],
+        });
+        setGuestsError("");
+        return { ok: true, error: "" };
+      } catch (err) {
+        const msg =
+          err.message ||
+          "No se pudieron cargar las confirmaciones. Verificá tu clave de anfitrión.";
+        setGuestsData({ summary: null, guests: [] });
+        setGuestsError(msg);
+        return { ok: false, error: msg };
+      }
+    },
+    [slug]
+  );
 
   useEffect(() => {
     const activeToken = queryToken || getStoredHostToken(slug) || getAdminToken();
@@ -278,16 +378,33 @@ export default function HostPanel() {
     let active = true;
     async function loadHostData() {
       try {
-        const inv = activeToken
-          ? await getInvitationForHost(slug, activeToken)
-          : await getInvitationBySlug(slug);
-        if (!active) return;
-        setInvitation(inv);
-        hydrateEditForm(inv);
         if (activeToken) {
-          await loadGuests(activeToken);
+          try {
+            const inv = await getInvitationForHost(slug, activeToken);
+            if (!active) return;
+            setInvitation(inv);
+            hydrateEditForm(inv);
+            setTokenError("");
+            await loadGuests(activeToken);
+          } catch (hostErr) {
+            // If stored token fails, fall back cleanly to public view and show error.
+            const publicInv = await getInvitationBySlug(slug);
+            if (!active) return;
+            setInvitation(publicInv);
+            hydrateEditForm(publicInv);
+            setSavedToken("");
+            clearStoredHostToken(slug);
+            setTokenError(
+              hostErr.message || "La clave guardada no es válida o expiró."
+            );
+          }
         } else {
+          const inv = await getInvitationBySlug(slug);
+          if (!active) return;
+          setInvitation(inv);
+          hydrateEditForm(inv);
           setGuestsData({ summary: null, guests: [] });
+          setGuestsError("");
         }
       } catch (err) {
         if (!active) return;
@@ -308,76 +425,115 @@ export default function HostPanel() {
     };
   }, [slug, queryToken, hydrateEditForm, loadGuests]);
 
-  function handleSaveToken(e) {
+  async function handleSaveToken(e) {
     e.preventDefault();
     const clean = tokenInput.trim();
     if (!clean) return;
-    setStoredHostToken(slug, clean);
-    setSavedToken(clean);
-    loadGuests(clean);
-    Swal.fire({
-      icon: "success",
-      title: "Acceso habilitado",
-      text: "Ya podés ver confirmaciones, registrar pagos y editar tu evento.",
-      timer: 1300,
-      showConfirmButton: false,
-    });
+
+    setVerifyingToken(true);
+    setTokenError("");
+    try {
+      const inv = await getInvitationForHost(slug, clean);
+      setStoredHostToken(slug, clean);
+      setSavedToken(clean);
+      setInvitation(inv);
+      hydrateEditForm(inv);
+      await loadGuests(clean);
+      Swal.fire({
+        icon: "success",
+        title: "Acceso habilitado",
+        text: "Ya podés ver confirmaciones, registrar pagos y editar tu evento.",
+        timer: 1300,
+        showConfirmButton: false,
+      });
+    } catch (err) {
+      setTokenError(err.message || "Clave de anfitrión inválida.");
+      Swal.fire({
+        icon: "error",
+        title: "No se pudo validar tu clave",
+        text: err.message || "Revisá que hayas copiado la clave completa.",
+      });
+    } finally {
+      setVerifyingToken(false);
+    }
   }
 
   function handleClearToken() {
     clearStoredHostToken(slug);
     setSavedToken("");
     setTokenInput("");
+    setTokenError("");
+    setGuestsError("");
     setGuestsData({ summary: null, guests: [] });
+  }
+
+  function handleAddGalleryUrl() {
+    const trimmed = newGalleryUrl.trim();
+    if (!trimmed) return;
+    if (!/^https?:\/\//i.test(trimmed) && !trimmed.startsWith("/")) {
+      Swal.fire({
+        icon: "warning",
+        title: "Enlace inválido",
+        text: "Ingresá una URL que empiece con https:// o http://.",
+      });
+      return;
+    }
+    if (editGalleryImages.includes(trimmed)) {
+      setNewGalleryUrl("");
+      return;
+    }
+    setEditGalleryImages((current) => [...current, trimmed]);
+    setNewGalleryUrl("");
+  }
+
+  function handleRemoveGalleryImage(urlToRemove) {
+    setEditGalleryImages((current) =>
+      current.filter((url) => url !== urlToRemove)
+    );
   }
 
   async function handleUpdateEvent(e) {
     e.preventDefault();
     if (!slug) return;
 
+    const locationLabels = getLocationLabels(invitation?.eventData?.eventType);
     const currentLocations = invitation?.locations || {};
     const updatedLocations = { ...currentLocations };
 
-    if (ceremonyAddress.trim() || ceremonyMapUrl.trim()) {
+    if (ceremonyAddress.trim() || ceremonyMapUrl.trim() || ceremonyTime.trim()) {
       updatedLocations.ceremony = {
         ...currentLocations.ceremony,
-        title: currentLocations.ceremony?.title || "Ceremonia",
+        title: currentLocations.ceremony?.title || locationLabels.firstTitle,
         address: ceremonyAddress.trim(),
         mapUrl: ceremonyMapUrl.trim(),
+        time: ceremonyTime.trim(),
       };
     } else {
       delete updatedLocations.ceremony;
     }
 
-    if (partyAddress.trim() || partyMapUrl.trim()) {
+    if (partyAddress.trim() || partyMapUrl.trim() || partyTime.trim()) {
       updatedLocations.party = {
         ...currentLocations.party,
-        title: currentLocations.party?.title || "Fiesta",
+        title: currentLocations.party?.title || locationLabels.secondTitle,
         address: partyAddress.trim(),
         mapUrl: partyMapUrl.trim(),
+        time: partyTime.trim(),
       };
     } else {
       delete updatedLocations.party;
     }
 
-    const galleryImages = editGalleryText
-      .split("\n")
-      .map((line) => line.trim())
-      .filter(Boolean);
-
     const payload = {
       eventData: {
         title: editTitle.trim(),
-        hosts: editHostsText
-          .split("&")
-          .map((h) => h.trim())
-          .filter(Boolean),
+        hosts: parseHostsList(editHostsText),
         eventDate: editEventDate ? new Date(editEventDate).toISOString() : undefined,
         dressCode: editDressCode.trim(),
         cardPrice: Number(editCardPrice) || 0,
         welcomeMessage: editWelcomeMessage.trim(),
         musicUrl: editMusicUrl.trim(),
-        galleryImages,
+        galleryImages: editGalleryImages,
       },
       giftRegistry: {
         enabled: editGiftEnabled,
@@ -434,33 +590,62 @@ export default function HostPanel() {
       Swal.fire({
         icon: "error",
         title: "Error al exportar",
-        text: err.message,
+        text: `${err.message}. Si estás abriendo el panel dentro de WhatsApp o Instagram, probá abrirlo en Chrome o Safari.`,
       });
     } finally {
       setExportingCsv(false);
     }
   }
 
-  function shareOnWhatsApp() {
-    if (!slug) return;
+  async function handleCopyInvitationLink() {
     const publicUrl = `${window.location.origin}/${slug}`;
-    const isWedding = invitation?.eventData?.eventType === "wedding";
-    const title =
-      invitation?.eventData?.title ||
-      (isWedding ? "nuestra celebración" : "mi evento");
-    const text = isWedding
-      ? `¡Te invitamos a ${title}! Confirmá tu asistencia acá: ${publicUrl}`
-      : `¡Te invito a ${title}! Confirmá tu asistencia acá: ${publicUrl}`;
-    window.open(
-      `https://wa.me/?text=${encodeURIComponent(text)}`,
-      "_blank",
-      "noopener,noreferrer"
-    );
+    const copied = await copyTextToClipboard(publicUrl);
+    if (copied) {
+      Swal.fire({
+        icon: "success",
+        title: "Enlace copiado",
+        text: publicUrl,
+        timer: 1500,
+        showConfirmButton: false,
+      });
+    } else {
+      Swal.fire({
+        icon: "info",
+        title: "Copiá tu enlace manualmente",
+        text: publicUrl,
+      });
+    }
   }
+
+  const guestsList = useMemo(() => guestsData.guests || [], [guestsData.guests]);
+
+  const filteredGuests = useMemo(() => {
+    const q = guestSearch.trim().toLowerCase();
+    return guestsList.filter((guest) => {
+      if (guestFilter === "attending" && !guest.attending) return false;
+      if (guestFilter === "declined" && guest.attending) return false;
+      if (guestFilter === "paid" && guest.cardPayment?.status !== "paid") {
+        return false;
+      }
+      if (
+        guestFilter === "pending" &&
+        !["pending", "partial"].includes(guest.cardPayment?.status || "pending")
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      return [
+        guest.fullName,
+        guest.dietaryRestrictions,
+        guest.songRequest,
+        guest.message,
+      ].some((val) => String(val || "").toLowerCase().includes(q));
+    });
+  }, [guestsList, guestFilter, guestSearch]);
 
   if (loading) {
     return (
-      <div className="app-surface py-5">
+      <div className="app-surface catalog-page panel-page py-5">
         <div className="container text-center text-muted">
           Cargando panel del evento...
         </div>
@@ -470,10 +655,10 @@ export default function HostPanel() {
 
   if (!invitation) {
     return (
-      <div className="app-surface py-5">
+      <div className="app-surface catalog-page panel-page py-5">
         <div className="container text-center">
           <h1 className="h4 mb-2">Invitación no encontrada</h1>
-          <Link to="/" className="btn btn-dark btn-sm">
+          <Link to="/" className="btn btn-primary btn-sm">
             Volver al inicio
           </Link>
         </div>
@@ -482,74 +667,123 @@ export default function HostPanel() {
   }
 
   const summary = guestsData.summary;
-  const guestsList = guestsData.guests || [];
+  const statusBadge = getStatusBadgeInfo(invitation.status);
+  const locationLabels = getLocationLabels(invitation.eventData?.eventType);
+  const cardPriceValue = Number(invitation.eventData?.cardPrice) || 0;
+  const totalCollectedValue = Number(summary?.totalCollected || 0);
+  const estimatedTotal =
+    cardPriceValue > 0 ? (Number(summary?.totalPeople) || 0) * cardPriceValue : 0;
+  const estimatedPending = Math.max(0, estimatedTotal - totalCollectedValue);
+
+  const isWedding = invitation.eventData?.eventType === "wedding";
+  const publicUrl = `${window.location.origin}/${invitation.slug}`;
+  const shareTitle =
+    invitation.eventData?.title ||
+    (isWedding ? "nuestra celebración" : "mi evento");
+  const shareText = isWedding
+    ? `¡Te invitamos a ${shareTitle}! Confirmá tu asistencia acá: ${publicUrl}`
+    : `¡Te invito a ${shareTitle}! Confirmá tu asistencia acá: ${publicUrl}`;
+  const shareWhatsAppUrl = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
+  const showCardPriceField =
+    ["wedding", "quinceanera"].includes(invitation.eventData?.eventType) ||
+    cardPriceValue > 0;
+  const trimmedMusicUrl = editMusicUrl.trim();
+  const isDirectMp3 = /^https?:\/\/.*\.mp3(\?.*)?$/i.test(trimmedMusicUrl);
 
   return (
-    <div className="app-surface py-5">
-      <div className="container">
-        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div className="app-surface catalog-page panel-page">
+      <nav className="navbar bg-white py-2 sticky-top catalog-navbar">
+        <div className="container d-flex justify-content-between align-items-center gap-2">
+          <Link className="navbar-brand" to="/" aria-label="Chin Chin Digital — Ir al catálogo">
+            <img
+              src="/assets/brand/Logo2.png"
+              alt="Chin Chin Digital Invitaciones"
+              className="catalog-navbar__logo"
+            />
+          </Link>
+          <div className="d-flex align-items-center gap-2">
+            <Link to="/" className="btn btn-outline-dark btn-sm">
+              ← Inicio
+            </Link>
+          </div>
+        </div>
+      </nav>
+
+      <main className="container py-4 py-lg-5">
+        <header className="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
           <div>
-            <span
-              className={`badge mb-2 ${
-                invitation.status === "active"
-                  ? "text-bg-success"
-                  : "text-bg-warning text-dark"
-              }`}
-            >
-              {invitation.status === "active"
-                ? "Invitación activa"
-                : invitation.status === "expired"
-                ? "Invitación finalizada"
-                : invitation.status === "archived"
-                ? "Borrador archivado"
-                : "Borrador en revisión"}
+            <span className={`badge mb-2 ${statusBadge.className}`}>
+              {statusBadge.label}
             </span>
-            <h1 className="h3 mb-1">
+            <h1 className="h3 fw-bold mb-1">
               {invitation.eventData?.title || invitation.slug}
             </h1>
             <p className="text-muted mb-0">
-              Panel de anfitrión • Confirmaciones, pagos de tarjeta y datos del evento
+              Panel de anfitrión • Confirmaciones, pagos de tarjeta y datos del
+              evento
             </p>
           </div>
 
           <div className="d-flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1"
+              onClick={handleCopyInvitationLink}
+            >
+              <CopyIcon />
+              Copiar link
+            </button>
             {invitation.status === "active" && (
-              <button
-                type="button"
-                className="btn btn-success btn-sm"
-                onClick={shareOnWhatsApp}
+              <a
+                href={shareWhatsAppUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-success btn-sm d-inline-flex align-items-center gap-1"
               >
+                <WhatsAppIcon />
                 Compartir por WhatsApp
-              </button>
+              </a>
             )}
             {invitation.status !== "expired" && (
-              <Link to={`/${invitation.slug}`} className="btn btn-dark btn-sm">
+              <Link to={`/${invitation.slug}`} className="btn btn-primary btn-sm">
                 Ver invitación
               </Link>
             )}
           </div>
-        </div>
+        </header>
 
         {!hasToken && (
-          <div className="card border-0 shadow-sm p-4 mb-4">
-            <h2 className="h6 mb-1">Ingresá tu clave de anfitrión</h2>
+          <div className="card border shadow-sm p-4 mb-4 request-section">
+            <h2 className="h6 fw-bold mb-1">Ingresá tu clave de anfitrión</h2>
             <p className="text-muted small mb-3">
-              Con tu clave podés ver quiénes confirmaron, registrar pagos de tarjeta
-              y editar tu invitación.
+              Con tu clave podés ver quiénes confirmaron, registrar pagos de
+              tarjeta y editar tu invitación.
             </p>
+            {tokenError && (
+              <div className="alert alert-danger small py-2 mb-3" role="alert">
+                {tokenError}
+              </div>
+            )}
             <form className="row g-2" onSubmit={handleSaveToken}>
               <div className="col-sm-8 col-md-9">
                 <input
                   type="password"
                   className="form-control"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   placeholder="Pegá tu clave de anfitrión..."
                   value={tokenInput}
                   onChange={(e) => setTokenInput(e.target.value)}
                 />
               </div>
               <div className="col-sm-4 col-md-3 d-grid">
-                <button type="submit" className="btn btn-dark">
-                  Ingresar al panel
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={verifyingToken}
+                >
+                  {verifyingToken ? "Verificando..." : "Ingresar al panel"}
                 </button>
               </div>
             </form>
@@ -568,10 +802,23 @@ export default function HostPanel() {
           </div>
         )}
 
+        {hasToken && guestsError && (
+          <div className="alert alert-danger d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4" role="alert">
+            <span>{guestsError}</span>
+            <button
+              type="button"
+              className="btn btn-outline-danger btn-sm"
+              onClick={() => loadGuests(savedToken)}
+            >
+              Reintentar
+            </button>
+          </div>
+        )}
+
         {hasToken && summary && (
           <div className="row g-3 mb-4">
             <div className="col-6 col-md-3">
-              <div className="card border-0 shadow-sm p-3 text-center">
+              <div className="card border shadow-sm p-3 text-center panel-kpi-card h-100">
                 <div className="small text-muted">Total personas</div>
                 <div className="fs-3 fw-bold text-primary">
                   {summary.totalPeople ?? 0}
@@ -579,7 +826,7 @@ export default function HostPanel() {
               </div>
             </div>
             <div className="col-6 col-md-3">
-              <div className="card border-0 shadow-sm p-3 text-center">
+              <div className="card border shadow-sm p-3 text-center panel-kpi-card h-100">
                 <div className="small text-muted">Tarjetas pagadas</div>
                 <div className="fs-3 fw-bold text-success">
                   {summary.cardsPaid ?? 0}
@@ -587,7 +834,7 @@ export default function HostPanel() {
               </div>
             </div>
             <div className="col-6 col-md-3">
-              <div className="card border-0 shadow-sm p-3 text-center">
+              <div className="card border shadow-sm p-3 text-center panel-kpi-card h-100">
                 <div className="small text-muted">Pendientes / Señadas</div>
                 <div className="fs-3 fw-bold text-warning-emphasis">
                   {(summary.cardsPending ?? 0) + (summary.cardsPartial ?? 0)}
@@ -595,37 +842,86 @@ export default function HostPanel() {
               </div>
             </div>
             <div className="col-6 col-md-3">
-              <div className="card border-0 shadow-sm p-3 text-center">
+              <div className="card border shadow-sm p-3 text-center panel-kpi-card h-100">
                 <div className="small text-muted">Total cobrado</div>
-                <div className="fs-3 fw-bold text-dark">
-                  ${Number(summary.totalCollected || 0).toLocaleString("es-AR")}
+                <div className="fs-3 fw-bold panel-kpi-value">
+                  ${totalCollectedValue.toLocaleString("es-AR")}
                 </div>
+                {cardPriceValue > 0 && (
+                  <small className="text-muted">
+                    Saldo est.: ${estimatedPending.toLocaleString("es-AR")}
+                  </small>
+                )}
               </div>
             </div>
           </div>
         )}
 
         {hasToken && (
-          <div className="card border-0 shadow-sm p-4 mb-5">
+          <div className="card border shadow-sm p-3 p-md-4 mb-4 request-section">
             <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-              <h2 className="h5 mb-0">Confirmaciones y pagos de tarjeta</h2>
+              <h2 className="h5 fw-bold mb-0">
+                Confirmaciones y pagos de tarjeta ({guestsList.length})
+              </h2>
               <button
                 type="button"
                 className="btn btn-outline-success btn-sm"
-                disabled={exportingCsv}
+                disabled={exportingCsv || guestsList.length === 0}
                 onClick={handleDownloadCsv}
               >
                 {exportingCsv ? "Generando CSV..." : "Descargar planilla (CSV)"}
               </button>
             </div>
 
+            {guestsList.length > 0 && (
+              <div className="row g-2 mb-3 align-items-center">
+                <div className="col-md-5">
+                  <input
+                    type="search"
+                    className="form-control form-control-sm"
+                    placeholder="Buscar invitado, dieta o canción..."
+                    value={guestSearch}
+                    onChange={(e) => setGuestSearch(e.target.value)}
+                  />
+                </div>
+                <div className="col-md-7">
+                  <div className="d-flex flex-wrap gap-1">
+                    {[
+                      { id: "all", label: "Todos" },
+                      { id: "attending", label: "Asisten" },
+                      { id: "declined", label: "No asisten" },
+                      { id: "paid", label: "Pagados" },
+                      { id: "pending", label: "Pendientes" },
+                    ].map((chip) => (
+                      <button
+                        key={chip.id}
+                        type="button"
+                        className={`btn btn-sm catalog-category-filter ${
+                          guestFilter === chip.id
+                            ? "catalog-category-filter--active"
+                            : ""
+                        }`}
+                        onClick={() => setGuestFilter(chip.id)}
+                      >
+                        {chip.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
             {guestsList.length === 0 ? (
               <p className="text-muted mb-0">
                 Todavía no hay confirmaciones de invitados registradas.
               </p>
+            ) : filteredGuests.length === 0 ? (
+              <p className="text-muted mb-0">
+                No hay invitados que coincidan con ese filtro.
+              </p>
             ) : (
               <div className="table-responsive">
-                <table className="table align-middle mb-0">
+                <table className="table align-middle mb-0 panel-table">
                   <thead>
                     <tr>
                       <th>Invitado</th>
@@ -638,7 +934,7 @@ export default function HostPanel() {
                     </tr>
                   </thead>
                   <tbody>
-                    {guestsList.map((g) => (
+                    {filteredGuests.map((g) => (
                       <GuestPaymentRow
                         key={`${g._id}:${g.cardPayment?.status || "pending"}:${g.cardPayment?.amountPaid ?? 0}:${g.cardPayment?.notes || ""}`}
                         guest={g}
@@ -662,8 +958,8 @@ export default function HostPanel() {
         )}
 
         {hasToken && invitation.status !== "expired" && (
-          <div className="card border-0 shadow-sm p-4">
-            <h2 className="h5 mb-2">Editar datos de mi invitación</h2>
+          <div className="card border shadow-sm p-3 p-md-4 request-section">
+            <h2 className="h5 fw-bold mb-1">Editar datos de mi invitación</h2>
             <p className="small text-muted mb-3">
               Desde acá podés actualizar la información del evento. El modelo y
               el diseño no se modifican desde este panel.
@@ -673,11 +969,15 @@ export default function HostPanel() {
                 ? "Al guardar, los cambios se publican de inmediato en tu invitación."
                 : "Al guardar, los cambios se reflejan en la vista previa. La invitación seguirá en borrador hasta que el administrador la active."}
             </div>
+
             <form onSubmit={handleUpdateEvent}>
               <div className="row g-3 mb-3">
                 <div className="col-md-6">
-                  <label className="form-label">Título del evento</label>
+                  <label htmlFor="host-edit-title" className="form-label fw-semibold">
+                    Título del evento
+                  </label>
                   <input
+                    id="host-edit-title"
                     type="text"
                     className="form-control"
                     value={editTitle}
@@ -685,12 +985,14 @@ export default function HostPanel() {
                   />
                 </div>
                 <div className="col-md-6">
-                  <label className="form-label">
-                    Protagonistas / Anfitriones (separados por &)
+                  <label htmlFor="host-edit-hosts" className="form-label fw-semibold">
+                    Protagonistas / Anfitriones
                   </label>
                   <input
+                    id="host-edit-hosts"
                     type="text"
                     className="form-control"
+                    placeholder="Separá con &, «y» o coma"
                     value={editHostsText}
                     onChange={(e) => setEditHostsText(e.target.value)}
                   />
@@ -698,39 +1000,54 @@ export default function HostPanel() {
               </div>
 
               <div className="row g-3 mb-3">
-                <div className="col-md-4">
-                  <label className="form-label">Fecha y hora</label>
+                <div className={showCardPriceField ? "col-md-4" : "col-md-6"}>
+                  <label htmlFor="host-edit-date" className="form-label fw-semibold">
+                    Fecha y hora
+                  </label>
                   <input
+                    id="host-edit-date"
                     type="datetime-local"
                     className="form-control"
                     value={editEventDate}
                     onChange={(e) => setEditEventDate(e.target.value)}
                   />
                 </div>
-                <div className="col-md-4">
-                  <label className="form-label">Dress Code</label>
+                <div className={showCardPriceField ? "col-md-4" : "col-md-6"}>
+                  <label htmlFor="host-edit-dress" className="form-label fw-semibold">
+                    Dress Code
+                  </label>
                   <input
+                    id="host-edit-dress"
                     type="text"
                     className="form-control"
                     value={editDressCode}
                     onChange={(e) => setEditDressCode(e.target.value)}
                   />
                 </div>
-                <div className="col-md-4">
-                  <label className="form-label">Valor tarjeta de referencia ($)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    className="form-control"
-                    value={editCardPrice}
-                    onChange={(e) => setEditCardPrice(e.target.value)}
-                  />
-                </div>
+                {showCardPriceField && (
+                  <div className="col-md-4">
+                    <label htmlFor="host-edit-price" className="form-label fw-semibold">
+                      Valor tarjeta ($)
+                    </label>
+                    <input
+                      id="host-edit-price"
+                      type="number"
+                      min="0"
+                      inputMode="numeric"
+                      className="form-control"
+                      value={editCardPrice}
+                      onChange={(e) => setEditCardPrice(e.target.value)}
+                    />
+                  </div>
+                )}
               </div>
 
               <div className="mb-3">
-                <label className="form-label">Mensaje de bienvenida</label>
+                <label htmlFor="host-edit-welcome" className="form-label fw-semibold">
+                  Mensaje de bienvenida
+                </label>
                 <textarea
+                  id="host-edit-welcome"
                   rows="2"
                   className="form-control"
                   value={editWelcomeMessage}
@@ -738,66 +1055,143 @@ export default function HostPanel() {
                 />
               </div>
 
-              <div className="row g-3 mb-3">
-                <div className="col-md-6">
-                  <label className="form-label">Enlace de música</label>
+              <div className="mb-3">
+                <label htmlFor="host-edit-music" className="form-label fw-semibold">
+                  Enlace de música (opcional)
+                </label>
+                <input
+                  id="host-edit-music"
+                  type="text"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  className="form-control"
+                  placeholder="URL directa a un archivo .mp3"
+                  value={editMusicUrl}
+                  onChange={(e) => setEditMusicUrl(e.target.value)}
+                />
+                {trimmedMusicUrl && !isDirectMp3 && (
+                  <div className="form-text text-warning-emphasis">
+                    Para que suene en la invitación, usá un enlace directo a un
+                    archivo .mp3 (los links de YouTube o Spotify no se reproducen).
+                  </div>
+                )}
+              </div>
+
+              {/* Galería protegida con miniaturas */}
+              <div className="border rounded p-3 mb-3 bg-light">
+                <div className="fw-semibold mb-1">Fotos de galería</div>
+                <p className="small text-muted mb-2">
+                  Tocá «Quitar» para eliminar una foto de la invitación o pegá un
+                  enlace externo opcional.
+                </p>
+                {editGalleryImages.length > 0 && (
+                  <div className="row g-2 mb-3">
+                    {editGalleryImages.map((url, index) => (
+                      <div className="col-4 col-sm-3 col-md-2" key={url}>
+                        <div className="ratio ratio-1x1 position-relative host-gallery-thumb">
+                          <img
+                            src={getPublicAssetUrl(url)}
+                            alt={`Foto ${index + 1} de la galería`}
+                            className="w-100 h-100 object-fit-cover rounded"
+                            loading="lazy"
+                          />
+                          <button
+                            type="button"
+                            className="btn btn-light btn-sm position-absolute top-0 end-0 m-1 request-gallery-remove"
+                            aria-label={`Quitar foto ${index + 1}`}
+                            onClick={() => handleRemoveGalleryImage(url)}
+                          >
+                            ×
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <div className="input-group input-group-sm">
                   <input
-                    type="text"
+                    type="url"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
                     className="form-control"
-                    value={editMusicUrl}
-                    onChange={(e) => setEditMusicUrl(e.target.value)}
+                    placeholder="Agregar enlace de foto (https://...)"
+                    value={newGalleryUrl}
+                    onChange={(e) => setNewGalleryUrl(e.target.value)}
                   />
-                </div>
-                <div className="col-md-6">
-                  <label className="form-label">
-                    Enlaces de fotos (uno por línea)
-                  </label>
-                  <textarea
-                    rows="2"
-                    className="form-control"
-                    value={editGalleryText}
-                    onChange={(e) => setEditGalleryText(e.target.value)}
-                  />
+                  <button
+                    type="button"
+                    className="btn btn-outline-dark"
+                    onClick={handleAddGalleryUrl}
+                  >
+                    Agregar
+                  </button>
                 </div>
               </div>
 
+              {/* Ubicaciones con horarios */}
               <div className="border rounded p-3 mb-3 bg-light">
-                <div className="fw-semibold mb-2">Ubicaciones del evento</div>
+                <div className="fw-semibold mb-2">Ubicaciones y horarios</div>
                 <div className="row g-2 mb-2">
-                  <div className="col-md-6">
+                  <div className="col-md-5">
                     <input
                       type="text"
-                      className="form-control form-control-sm"
-                      placeholder="Ceremonia / Iglesia (nombre y dirección)"
+                      className="form-control"
+                      placeholder={locationLabels.firstAddress}
                       value={ceremonyAddress}
                       onChange={(e) => setCeremonyAddress(e.target.value)}
                     />
                   </div>
-                  <div className="col-md-6">
+                  <div className="col-md-2">
                     <input
-                      type="text"
-                      className="form-control form-control-sm"
-                      placeholder="Link Google Maps Ceremonia (opcional)"
+                      type="time"
+                      className="form-control"
+                      aria-label={`Horario ${locationLabels.firstTitle}`}
+                      value={ceremonyTime}
+                      onChange={(e) => setCeremonyTime(e.target.value)}
+                    />
+                  </div>
+                  <div className="col-md-5">
+                    <input
+                      type="url"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      className="form-control"
+                      placeholder={locationLabels.firstMap}
                       value={ceremonyMapUrl}
                       onChange={(e) => setCeremonyMapUrl(e.target.value)}
                     />
                   </div>
                 </div>
                 <div className="row g-2">
-                  <div className="col-md-6">
+                  <div className="col-md-5">
                     <input
                       type="text"
-                      className="form-control form-control-sm"
-                      placeholder="Salón / Fiesta (nombre y dirección)"
+                      className="form-control"
+                      placeholder={locationLabels.secondAddress}
                       value={partyAddress}
                       onChange={(e) => setPartyAddress(e.target.value)}
                     />
                   </div>
-                  <div className="col-md-6">
+                  <div className="col-md-2">
                     <input
-                      type="text"
-                      className="form-control form-control-sm"
-                      placeholder="Link Google Maps Fiesta (opcional)"
+                      type="time"
+                      className="form-control"
+                      aria-label={`Horario ${locationLabels.secondTitle}`}
+                      value={partyTime}
+                      onChange={(e) => setPartyTime(e.target.value)}
+                    />
+                  </div>
+                  <div className="col-md-5">
+                    <input
+                      type="url"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      className="form-control"
+                      placeholder={locationLabels.secondMap}
                       value={partyMapUrl}
                       onChange={(e) => setPartyMapUrl(e.target.value)}
                     />
@@ -825,7 +1219,10 @@ export default function HostPanel() {
                   <div className="col-md-4">
                     <input
                       type="text"
-                      className="form-control form-control-sm"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      className="form-control"
                       placeholder="Alias"
                       value={editGiftAlias}
                       onChange={(e) => setEditGiftAlias(e.target.value)}
@@ -834,7 +1231,8 @@ export default function HostPanel() {
                   <div className="col-md-4">
                     <input
                       type="text"
-                      className="form-control form-control-sm"
+                      inputMode="numeric"
+                      className="form-control"
                       placeholder="CBU / CVU"
                       value={editGiftCbu}
                       onChange={(e) => setEditGiftCbu(e.target.value)}
@@ -843,7 +1241,7 @@ export default function HostPanel() {
                   <div className="col-md-4">
                     <input
                       type="text"
-                      className="form-control form-control-sm"
+                      className="form-control"
                       placeholder="Mensaje de regalo"
                       value={editGiftMessage}
                       onChange={(e) => setEditGiftMessage(e.target.value)}
@@ -854,7 +1252,7 @@ export default function HostPanel() {
 
               <button
                 type="submit"
-                className="btn btn-dark"
+                className="btn btn-primary"
                 disabled={savingEdit}
               >
                 {savingEdit
@@ -866,7 +1264,7 @@ export default function HostPanel() {
             </form>
           </div>
         )}
-      </div>
+      </main>
     </div>
   );
 }

@@ -148,6 +148,7 @@ test("request, manual activation, RSVP, and host panel use the real API", async 
 
   await expect(page.getByText("Solicitud registrada")).toBeVisible();
   await expect(page.getByText(invitation.slug)).toBeVisible();
+  await page.getByRole("button", { name: "OK" }).click();
   await expect(
     page.getByRole("button", { name: "Copiar código" })
   ).toBeVisible();

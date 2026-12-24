@@ -2071,6 +2071,105 @@ body {
   background-color: #fbfaf6;
 }
 
+/* Panel de administración y panel del anfitrión */
+.panel-role-badge {
+  background-color: var(--catalog-gold);
+  color: var(--catalog-accent);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.panel-session-bar {
+  padding: 0.45rem 0.75rem;
+  border: 1px solid #e8e4da;
+  border-radius: 999px;
+  background-color: #fff;
+}
+
+.panel-kpi-card {
+  border-color: #e8e4da !important;
+  border-radius: 0.9rem;
+  background-color: #fff;
+}
+
+.panel-kpi-value {
+  color: var(--catalog-accent);
+}
+
+.panel-detail-item {
+  height: 100%;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid #e8e4da;
+  border-radius: 0.7rem;
+  background-color: #fbfaf6;
+}
+
+.panel-table__row--selected > td {
+  background-color: #f7f2e7 !important;
+}
+
+.panel-row--dirty > td {
+  background-color: #fffbeb !important;
+}
+
+.panel-unsaved-badge {
+  background-color: var(--catalog-gold);
+  color: var(--catalog-accent);
+  font-size: 0.65rem;
+  font-weight: 700;
+}
+
+.host-gallery-thumb img {
+  border: 1px solid #e8e4da;
+}
+
+@media (max-width: 767.98px) {
+  .panel-table thead {
+    display: none;
+  }
+
+  .panel-table,
+  .panel-table tbody,
+  .panel-table tr,
+  .panel-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .panel-table tr {
+    margin-bottom: 0.85rem;
+    padding: 0.75rem;
+    border: 1px solid #e8e4da;
+    border-radius: 0.9rem;
+    background-color: #fff;
+    box-shadow: 0 2px 8px rgba(18, 52, 43, 0.04);
+  }
+
+  .panel-table td {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    min-width: 0 !important;
+    padding: 0.35rem 0;
+    border: 0;
+    text-align: left !important;
+  }
+
+  .panel-table td[data-label]::before {
+    color: var(--catalog-muted);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    content: attr(data-label);
+  }
+
+  .panel-table td[data-label="Acciones"] > div,
+  .panel-table td[data-label="Acción"] {
+    justify-content: flex-start !important;
+  }
+}
+
 /* Evita el auto-zoom de iOS Safari en campos de formulario */
 @media (max-width: 767.98px) {
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
