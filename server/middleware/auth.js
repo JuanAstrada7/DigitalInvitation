@@ -1,4 +1,13 @@
+import { timingSafeEqual } from 'node:crypto';
 import Invitation from '../models/Invitation.js';
+
+function tokensMatch(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return timingSafeEqual(bufA, bufB);
+}
 
 export function requireAdminAuth(req, res, next) {
   const adminToken = process.env.ADMIN_TOKEN;
@@ -14,7 +23,7 @@ export function requireAdminAuth(req, res, next) {
     ? authHeader.slice(7).trim()
     : req.headers['x-admin-token']?.toString().trim();
 
-  if (!token || token !== adminToken) {
+  if (!token || !tokensMatch(token, adminToken)) {
     return res.status(401).json({
       message: 'No autorizado: token de administrador inválido o ausente',
     });
@@ -31,8 +40,7 @@ export async function requireHostOrAdminAuth(req, res, next) {
       ? authHeader.slice(7).trim()
       : (
           req.headers['x-host-token'] ||
-          req.headers['x-admin-token'] ||
-          req.query.token
+          req.headers['x-admin-token']
         )?.toString().trim();
 
     if (!token) {
@@ -42,7 +50,7 @@ export async function requireHostOrAdminAuth(req, res, next) {
     }
 
     // Si es el administrador general, pasa directo
-    if (adminToken && token === adminToken) {
+    if (adminToken && tokensMatch(token, adminToken)) {
       req.isAdmin = true;
       return next();
     }
@@ -58,7 +66,7 @@ export async function requireHostOrAdminAuth(req, res, next) {
       return res.status(404).json({ message: 'Invitación no encontrada' });
     }
 
-    if (invitation.hostToken !== token) {
+    if (!tokensMatch(invitation.hostToken, token)) {
       return res.status(403).json({
         message: 'No autorizado: el token no corresponde a esta invitación',
       });
