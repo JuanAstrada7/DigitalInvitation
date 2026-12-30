@@ -1,4 +1,4 @@
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:4000";
+const API_URL = import.meta.env.DEV ? "" : (import.meta.env.VITE_API_URL ?? "");
 const TOKEN_STORAGE_KEY = "invitaciones_admin_token";
 
 export function getAdminToken() {

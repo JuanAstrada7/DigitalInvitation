@@ -137,6 +137,22 @@ function InvitationThankYou({ hostsText, title, monogram, eventType }) {
       <p className="invitation-thank-you__signature mb-0">
         {hostsText || title}
       </p>
+      <div className="mt-4 d-flex flex-column align-items-center gap-2 text-center opacity-75">
+        <Link
+          to="/"
+          className="d-inline-flex flex-column align-items-center gap-1 text-decoration-none text-muted small"
+        >
+          <img
+            src="/assets/brand/Logo1.png"
+            alt="Chin Chin Digital Invitaciones"
+            style={{ height: "36px", width: "auto" }}
+          />
+          <span>Creada con ❤️ por Chin Chin Digital Invitaciones</span>
+        </Link>
+        <span className="text-muted" style={{ fontSize: "0.72rem" }}>
+          © {new Date().getFullYear()} Todos los derechos reservados
+        </span>
+      </div>
     </footer>
   );
 }

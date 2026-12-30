@@ -182,25 +182,22 @@ export default function LocationMap({
                       </a>
                     )}
                     {calendarLink && (
-                      <>
-                        <a
-                          href={calendarLink}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="btn btn-outline-secondary btn-sm d-inline-flex align-items-center location-action-btn"
-                        >
-                          Agendar
-                        </a>
-                        <button
-                          type="button"
-                          className="btn btn-outline-secondary btn-sm d-inline-flex align-items-center location-action-btn"
-                          onClick={() =>
-                            downloadIcsEvent({ loc, eventDate, eventTitle })
+                      <button
+                        type="button"
+                        className="btn btn-outline-secondary btn-sm d-inline-flex align-items-center location-action-btn"
+                        onClick={() => {
+                          const isApple =
+                            typeof navigator !== "undefined" &&
+                            /iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent);
+                          if (isApple) {
+                            downloadIcsEvent({ loc, eventDate, eventTitle });
+                          } else {
+                            window.open(calendarLink, "_blank", "noopener,noreferrer");
                           }
-                        >
-                          iPhone / .ics
-                        </button>
-                      </>
+                        }}
+                      >
+                        Agendar
+                      </button>
                     )}
                   </div>
                 )}
