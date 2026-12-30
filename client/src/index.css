@@ -2234,9 +2234,10 @@ body {
   }
 
   .invitation-cover--immersive {
-    height: calc(100vh - 3rem);
-    height: calc(100svh - 3rem);
-    min-height: 30rem;
+    height: auto;
+    min-height: 20rem;
+    max-height: 26rem;
+    aspect-ratio: 4 / 3;
   }
 
   .invitation-cover__content--immersive {
