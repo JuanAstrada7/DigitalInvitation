@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import invitationRoutes from './routes/invitationRoutes.js';
 import guestRoutes from './routes/guestRoutes.js';
 import imageRoutes from './routes/imageRoutes.js';
+import paymentRoutes from './routes/paymentRoutes.js';
 
 export function createApp() {
   const app = express();
@@ -80,6 +81,7 @@ export function createApp() {
   app.use('/api/invitations', invitationRoutes);
   app.use('/api/guests', guestRoutes);
   app.use('/api/images', imageRoutes);
+  app.use('/api/payments', paymentRoutes);
 
   app.use((err, req, res, next) => {
     if (res.headersSent) {

@@ -424,6 +424,13 @@ body {
 .invitation-cover__content--immersive {
   min-height: 100% !important;
   padding: clamp(2rem, 8vw, 7rem) !important;
+  background: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 0.58) 0%,
+    rgba(0, 0, 0, 0.28) 55%,
+    rgba(0, 0, 0, 0.12) 100%
+  );
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
 }
 
 .invitation-cover--immersive .invitation-cover__title {

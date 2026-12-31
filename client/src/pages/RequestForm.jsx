@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import Swal from "sweetalert2";
-import { createInvitation } from "../services/api";
+import { createInvitation, createPaymentPreference } from "../services/api";
 import {
   CATALOG_MODELS,
   EVENT_CATEGORIES,
@@ -227,6 +227,10 @@ export default function RequestForm() {
 
   const [hostName, setHostName] = useState("");
   const [hostWhatsapp, setHostWhatsapp] = useState("");
+  const [payingWithMp, setPayingWithMp] = useState(false);
+  const [paymentError, setPaymentError] = useState("");
+  const paymentStatus = searchParams.get("payment");
+  const paymentSlug = searchParams.get("slug");
 
   const [fieldErrors, setFieldErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
@@ -694,11 +698,35 @@ export default function RequestForm() {
             </div>
 
             <div className="d-flex flex-wrap justify-content-center gap-2">
+              <button
+                type="button"
+                className="btn btn-primary px-4"
+                disabled={payingWithMp}
+                onClick={async () => {
+                  setPayingWithMp(true);
+                  setPaymentError("");
+                  try {
+                    const pref = await createPaymentPreference(createdOrder.slug);
+                    const checkoutUrl = pref.initPoint || pref.sandboxInitPoint;
+                    if (checkoutUrl) {
+                      window.location.href = checkoutUrl;
+                    } else {
+                      setPaymentError("No se pudo obtener el enlace de pago.");
+                      setPayingWithMp(false);
+                    }
+                  } catch (err) {
+                    setPaymentError(err.message || "Error al iniciar el pago.");
+                    setPayingWithMp(false);
+                  }
+                }}
+              >
+                {payingWithMp ? "Redirigiendo..." : "Pagar con Mercado Pago"}
+              </button>
               <Link
                 to={`/${createdOrder.slug}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="btn btn-primary px-4"
+                className="btn btn-outline-primary px-4"
               >
                 Ver mi borrador ↗
               </Link>
@@ -719,9 +747,42 @@ export default function RequestForm() {
                 Volver al catálogo
               </Link>
             </div>
+            {paymentError && (
+              <div className="alert alert-danger mt-3 mb-0 small" role="alert">
+                {paymentError}
+              </div>
+            )}
           </section>
         ) : (
           <>
+            {paymentStatus && (
+              <div
+                className={`alert ${
+                  paymentStatus === "success"
+                    ? "alert-success"
+                    : paymentStatus === "pending"
+                    ? "alert-warning"
+                    : "alert-danger"
+                } mb-4`}
+                role="alert"
+              >
+                {paymentStatus === "success" && (
+                  <>
+                    <strong>¡Pago aprobado!</strong> Tu invitación{" "}
+                    {paymentSlug ? (
+                      <Link to={`/${paymentSlug}`} className="alert-link">
+                        /{paymentSlug}
+                      </Link>
+                    ) : null}{" "}
+                    ya está activa.
+                  </>
+                )}
+                {paymentStatus === "pending" &&
+                  "Tu pago está pendiente de acreditación. Apenas se confirme, tu invitación se activará automáticamente."}
+                {paymentStatus === "failure" &&
+                  "El pago no se completó. Puedes intentarlo nuevamente o escribirnos por WhatsApp."}
+              </div>
+            )}
             <header className="request-header mb-4">
               <span className="catalog-section-kicker">
                 Solicitud de invitación

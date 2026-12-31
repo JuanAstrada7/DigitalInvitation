@@ -745,7 +745,12 @@ export default function HostPanel() {
               </a>
             )}
             {invitation.status !== "expired" && (
-              <Link to={`/${invitation.slug}`} className="btn btn-primary btn-sm">
+              <Link
+                to={`/${invitation.slug}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-primary btn-sm"
+              >
                 Ver invitación
               </Link>
             )}

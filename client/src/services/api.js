@@ -280,3 +280,10 @@ export function listInvitations(
     headers: activeToken ? { "x-admin-token": activeToken } : {},
   });
 }
+
+export function createPaymentPreference(slug) {
+  return request("/api/payments/create-preference", {
+    method: "POST",
+    body: JSON.stringify({ slug }),
+  });
+}

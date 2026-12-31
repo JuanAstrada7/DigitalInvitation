@@ -9,7 +9,11 @@ import LocationMap from "../components/LocationMap";
 import { CopyIcon } from "../components/ActionIcons";
 import { getTemplateConfig } from "../data/templateThemes";
 import { CATALOG_MODELS, buildWhatsAppOrderUrl } from "../data/catalogModels";
-import { getInvitationBySlug, getPublicAssetUrl } from "../services/api";
+import {
+  getInvitationBySlug,
+  getPublicAssetUrl,
+  createPaymentPreference,
+} from "../services/api";
 import { copyTextToClipboard } from "../utils/clipboard";
 
 function getHostsMonogram(hosts) {
@@ -308,6 +312,8 @@ export default function InvitationView() {
   const [searchParams] = useSearchParams();
   const [invitation, setInvitation] = useState(null);
   const [openedDemoSlug, setOpenedDemoSlug] = useState("");
+  const [payingWithMp, setPayingWithMp] = useState(false);
+  const [paymentError, setPaymentError] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [demoTopBarHeight, setDemoTopBarHeight] = useState(null);
@@ -444,16 +450,6 @@ export default function InvitationView() {
       })
     : "";
   const cardPrice = Number(eventData.cardPrice);
-  const isWedding = eventData.eventType === "wedding";
-
-  const shareMessage = isWedding
-    ? `¡Te invitamos a ${
-        eventData.title || "nuestra celebración"
-      }! Mirá todos los detalles acá: ${window.location.origin}/${invitation.slug}`
-    : `¡Te invito a ${
-        eventData.title || "mi evento"
-      }! Mirá todos los detalles acá: ${window.location.origin}/${invitation.slug}`;
-  const shareWhatsAppUrl = `https://wa.me/?text=${encodeURIComponent(shareMessage)}`;
 
   return (
     <div
@@ -495,11 +491,9 @@ export default function InvitationView() {
       )}
 
       <main
-        className={
-          isDemo
-            ? `invitation-demo-main${isDemoOpened ? "" : " invitation-demo-main--closed"}`
-            : "container py-5"
-        }
+        className={`invitation-demo-main${
+          isDemo && !isDemoOpened ? " invitation-demo-main--closed" : ""
+        }`}
       >
         {isDraft && (
           <div
@@ -512,6 +506,30 @@ export default function InvitationView() {
               WhatsApp y la confirmación de invitados.
             </div>
             <div className="d-flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                disabled={payingWithMp}
+                onClick={async () => {
+                  setPayingWithMp(true);
+                  setPaymentError("");
+                  try {
+                    const pref = await createPaymentPreference(invitation.slug);
+                    const checkoutUrl = pref.initPoint || pref.sandboxInitPoint;
+                    if (checkoutUrl) {
+                      window.location.href = checkoutUrl;
+                    } else {
+                      setPaymentError("No se pudo obtener el enlace de pago.");
+                      setPayingWithMp(false);
+                    }
+                  } catch (err) {
+                    setPaymentError(err.message || "Error al iniciar el pago.");
+                    setPayingWithMp(false);
+                  }
+                }}
+              >
+                {payingWithMp ? "Redirigiendo..." : "Pagar con Mercado Pago"}
+              </button>
               <Link to="/" className="btn btn-outline-dark btn-sm">
                 ← Volver al catálogo
               </Link>
@@ -528,6 +546,9 @@ export default function InvitationView() {
                 Consultar por WhatsApp
               </a>
             </div>
+            {paymentError && (
+              <div className="w-100 text-danger small mt-1">{paymentError}</div>
+            )}
           </div>
         )}
 
@@ -540,34 +561,27 @@ export default function InvitationView() {
           />
         ) : (
           <>
-            {isDemo && (
-              <HeroCoverBanner
-                coverUrl={resolvedCoverUrl}
-                title={eventData.title}
-                hostsText={distinctHostsText}
-                monogram={hostsMonogram}
-                formattedDate={formattedDate}
-                immersive
-              />
-            )}
+            <HeroCoverBanner
+              coverUrl={resolvedCoverUrl}
+              title={eventData.title}
+              hostsText={distinctHostsText}
+              monogram={hostsMonogram}
+              formattedDate={formattedDate}
+              immersive
+            />
 
             <div
-              id={isDemo ? "invitation-content" : undefined}
-              className={
-                isDemo ? "container invitation-demo-content py-4 py-lg-5" : ""
-              }
+              id="invitation-content"
+              className="container invitation-demo-content py-4 py-lg-5"
             >
-              {isDemo && (
-                <MusicPlayer
-                  musicUrl={eventData.musicUrl}
-                  theme={theme}
-                  hasTopBar={!isEmbeddedPreview}
-                />
-              )}
+              <MusicPlayer
+                musicUrl={eventData.musicUrl}
+                theme={theme}
+                hasTopBar={isDemo && !isEmbeddedPreview}
+              />
 
-              {isDemo ? (
-                <section
-                  id="invitation-details"
+              <section
+                id="invitation-details"
                   className={`${theme.cardClass} mt-4 invitation-section invitation-section--details`}
                 >
                   <h2 className="h5 mb-3">Detalles del evento</h2>
@@ -589,64 +603,7 @@ export default function InvitationView() {
                     </div>
                   </div>
                 </section>
-              ) : (
-                <div className={theme.cardClass}>
-                  <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                    <span className={`${mutedClass} small`}>
-                      {isDraft
-                        ? `Vista previa • Código: ${invitation.slug}`
-                        : `Slug: ${invitation.slug}`}
-                    </span>
-                    <div className="d-flex flex-wrap align-items-center gap-2">
-                      <span className={theme.badgeClass}>
-                        Plantilla: {templateName}
-                      </span>
-                      {isActive && (
-                        <a
-                          href={shareWhatsAppUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="btn btn-success btn-sm"
-                        >
-                          Compartir por WhatsApp
-                        </a>
-                      )}
-                    </div>
-                  </div>
 
-                  <HeroCoverBanner
-                    coverUrl={resolvedCoverUrl}
-                    title={eventData.title}
-                    hostsText={distinctHostsText}
-                    monogram={hostsMonogram}
-                    formattedDate={formattedDate}
-                  />
-
-                  <h1 className="mt-2">{eventData.title}</h1>
-                  {distinctHostsText && (
-                    <p className="lead">{distinctHostsText}</p>
-                  )}
-                  {eventData.welcomeMessage && (
-                    <p className={mutedClass}>{eventData.welcomeMessage}</p>
-                  )}
-                  <p className="mb-1">
-                    <strong>Fecha:</strong>{" "}
-                    {eventData.eventDate
-                      ? new Date(eventData.eventDate).toLocaleDateString(
-                          "es-AR"
-                        )
-                      : "Por confirmar"}
-                  </p>
-                  <p className="mb-0">
-                    <strong>Dress Code:</strong>{" "}
-                    {eventData.dressCode || "Elegante"}
-                  </p>
-                </div>
-              )}
-
-              {!isDemo && (
-                <MusicPlayer musicUrl={eventData.musicUrl} theme={theme} />
-              )}
               <Countdown eventDate={eventData.eventDate} theme={theme} />
               <Gallery images={galleryImagesForDisplay} theme={theme} />
               <LocationMap
