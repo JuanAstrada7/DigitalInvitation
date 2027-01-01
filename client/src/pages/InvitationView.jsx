@@ -12,7 +12,6 @@ import { CATALOG_MODELS, buildWhatsAppOrderUrl } from "../data/catalogModels";
 import {
   getInvitationBySlug,
   getPublicAssetUrl,
-  createPaymentPreference,
 } from "../services/api";
 import { copyTextToClipboard } from "../utils/clipboard";
 
@@ -312,8 +311,6 @@ export default function InvitationView() {
   const [searchParams] = useSearchParams();
   const [invitation, setInvitation] = useState(null);
   const [openedDemoSlug, setOpenedDemoSlug] = useState("");
-  const [payingWithMp, setPayingWithMp] = useState(false);
-  const [paymentError, setPaymentError] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [demoTopBarHeight, setDemoTopBarHeight] = useState(null);
@@ -394,6 +391,7 @@ export default function InvitationView() {
   const isActive = invitation?.status === "active";
   const isDemo = Boolean(invitation?.slug?.startsWith("demo-"));
   const isEmbeddedPreview = searchParams.get("preview") === "1";
+  const paymentStatus = searchParams.get("payment");
   const isDemoOpened = openedDemoSlug === invitation?.slug;
   const templateName = invitation?.templateId || theme.label;
   const eventTypeParam = eventData.eventType || "wedding";
@@ -495,41 +493,41 @@ export default function InvitationView() {
           isDemo && !isDemoOpened ? " invitation-demo-main--closed" : ""
         }`}
       >
+        {paymentStatus && (
+          <div
+            className={`alert ${
+              paymentStatus === "success"
+                ? "alert-success"
+                : paymentStatus === "pending"
+                ? "alert-warning"
+                : "alert-danger"
+            } mb-4`}
+            role="status"
+          >
+            {paymentStatus === "success" &&
+              "Mercado Pago informó que tu pago fue aprobado. La invitación se activará automáticamente."}
+            {paymentStatus === "pending" &&
+              "Tu pago está pendiente de acreditación. La invitación se activará cuando Mercado Pago lo confirme."}
+            {paymentStatus === "failure" &&
+              "El pago no se completó. Contactanos para revisar la cotización y el enlace de pago."}
+          </div>
+        )}
         {isDraft && (
           <div
             className="alert alert-warning border-warning mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2"
             role="alert"
           >
             <div>
-              <strong>Vista previa en borrador:</strong> esta invitación aún no
-              fue activada. Completá el pago para habilitar el envío por
-              WhatsApp y la confirmación de invitados.
+              <strong>Vista previa en borrador:</strong>{" "}
+              {Number(invitation.paymentAmount) > 0
+                ? `El importe acordado es ${new Intl.NumberFormat("es-AR", {
+                    style: "currency",
+                    currency: "ARS",
+                    maximumFractionDigits: 2,
+                  }).format(Number(invitation.paymentAmount))}. Te enviaremos el enlace de Mercado Pago para completar el pago.`
+                : "Estamos revisando tu pedido para acordar el importe. Te enviaremos el enlace de pago una vez confirmada la cotización."}
             </div>
             <div className="d-flex flex-wrap gap-2">
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                disabled={payingWithMp}
-                onClick={async () => {
-                  setPayingWithMp(true);
-                  setPaymentError("");
-                  try {
-                    const pref = await createPaymentPreference(invitation.slug);
-                    const checkoutUrl = pref.initPoint || pref.sandboxInitPoint;
-                    if (checkoutUrl) {
-                      window.location.href = checkoutUrl;
-                    } else {
-                      setPaymentError("No se pudo obtener el enlace de pago.");
-                      setPayingWithMp(false);
-                    }
-                  } catch (err) {
-                    setPaymentError(err.message || "Error al iniciar el pago.");
-                    setPayingWithMp(false);
-                  }
-                }}
-              >
-                {payingWithMp ? "Redirigiendo..." : "Pagar con Mercado Pago"}
-              </button>
               <Link to="/" className="btn btn-outline-dark btn-sm">
                 ← Volver al catálogo
               </Link>
@@ -546,9 +544,6 @@ export default function InvitationView() {
                 Consultar por WhatsApp
               </a>
             </div>
-            {paymentError && (
-              <div className="w-100 text-danger small mt-1">{paymentError}</div>
-            )}
           </div>
         )}
 

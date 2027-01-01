@@ -205,6 +205,18 @@ export function updateOrderStatus(slug, orderStatus) {
   );
 }
 
+export function setInvitationPaymentAmount(slug, paymentAmount) {
+  const cleanSlug = String(slug || "").trim().toLowerCase();
+  return request(
+    `/api/invitations/${encodeURIComponent(cleanSlug)}/payment-amount`,
+    {
+      method: "PATCH",
+      requiresAuth: true,
+      body: JSON.stringify({ paymentAmount }),
+    }
+  );
+}
+
 // Actualiza datos de la invitación (requiere hostToken o ADMIN_TOKEN)
 export function updateInvitation(slug, payload, token = "") {
   const cleanSlug = String(slug || "").trim().toLowerCase();
@@ -284,6 +296,7 @@ export function listInvitations(
 export function createPaymentPreference(slug) {
   return request("/api/payments/create-preference", {
     method: "POST",
+    requiresAuth: true,
     body: JSON.stringify({ slug }),
   });
 }

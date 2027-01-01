@@ -112,13 +112,16 @@ están instalados. Las copias locales se excluyen de Git mediante `.gitignore`.
 
 ## Flujo funcional
 
-1. El cliente crea una solicitud y queda como borrador.
-2. El administrador revisa el pedido y crea o edita el borrador.
-3. Después de confirmar el pago manualmente, el administrador activa la invitación.
-4. La invitación activa permite confirmaciones públicas.
-5. El anfitrión administra invitados, pagos internos y datos del evento desde su panel.
-
-La integración automática de Mercado Pago se agrega después de estabilizar este flujo.
+1. El cliente crea una solicitud, que queda como borrador sin iniciar un pago.
+2. El administrador revisa el pedido, acuerda el importe con el cliente y lo
+   guarda desde la ficha de la invitación.
+3. El administrador genera desde esa ficha el enlace de Mercado Pago y lo envía
+   al cliente. Al generarlo, el importe queda bloqueado para evitar diferencias
+   entre la cotización y el pago.
+4. El webhook de Mercado Pago verifica el importe y la moneda antes de activar
+   la invitación automáticamente.
+5. La invitación activa permite confirmaciones públicas y el anfitrión administra
+   invitados, pagos internos y datos del evento desde su panel.
 
 ## Despliegue
 
@@ -131,6 +134,9 @@ La integración automática de Mercado Pago se agrega después de estabilizar es
   (por ejemplo, `https://api.example.com`, sin `/api` al final) para el entorno
   de producción y volvé a desplegar el frontend después de guardarlo.
 - Configurá `CLIENT_URL` o `CLIENT_URLS` con los dominios HTTPS reales.
+- Configurá `MP_ACCESS_TOKEN` con las credenciales de Mercado Pago y `API_PUBLIC_URL`
+  con el origen HTTPS público de la API para que Mercado Pago pueda enviar los
+  webhooks a `/api/payments/webhook`.
 - Definí `ADMIN_TOKEN` con un secreto aleatorio fuerte y no lo compartas.
 
 El valor de `CLIENT_URL`/`CLIENT_URLS` en el servidor debe coincidir exactamente

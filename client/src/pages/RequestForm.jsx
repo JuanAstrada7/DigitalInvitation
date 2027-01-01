@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import Swal from "sweetalert2";
-import { createInvitation, createPaymentPreference } from "../services/api";
+import { createInvitation } from "../services/api";
 import {
   CATALOG_MODELS,
   EVENT_CATEGORIES,
@@ -227,8 +227,6 @@ export default function RequestForm() {
 
   const [hostName, setHostName] = useState("");
   const [hostWhatsapp, setHostWhatsapp] = useState("");
-  const [payingWithMp, setPayingWithMp] = useState(false);
-  const [paymentError, setPaymentError] = useState("");
   const paymentStatus = searchParams.get("payment");
   const paymentSlug = searchParams.get("slug");
 
@@ -689,39 +687,16 @@ export default function RequestForm() {
               <div className="col-md-4">
                 <div className="request-success__step h-100">
                   <span className="catalog-process__number">03</span>
-                  <h2 className="h6 fw-bold mb-1">Confirmás y abonás</h2>
+                  <h2 className="h6 fw-bold mb-1">Acordamos el importe</h2>
                   <p className="small text-muted mb-0">
-                    Una vez aprobada, activamos el link y la confirmación de asistencia.
+                    Cuando lo confirmes, te enviaremos el enlace de Mercado Pago
+                    para completar el pago.
                   </p>
                 </div>
               </div>
             </div>
 
             <div className="d-flex flex-wrap justify-content-center gap-2">
-              <button
-                type="button"
-                className="btn btn-primary px-4"
-                disabled={payingWithMp}
-                onClick={async () => {
-                  setPayingWithMp(true);
-                  setPaymentError("");
-                  try {
-                    const pref = await createPaymentPreference(createdOrder.slug);
-                    const checkoutUrl = pref.initPoint || pref.sandboxInitPoint;
-                    if (checkoutUrl) {
-                      window.location.href = checkoutUrl;
-                    } else {
-                      setPaymentError("No se pudo obtener el enlace de pago.");
-                      setPayingWithMp(false);
-                    }
-                  } catch (err) {
-                    setPaymentError(err.message || "Error al iniciar el pago.");
-                    setPayingWithMp(false);
-                  }
-                }}
-              >
-                {payingWithMp ? "Redirigiendo..." : "Pagar con Mercado Pago"}
-              </button>
               <Link
                 to={`/${createdOrder.slug}`}
                 target="_blank"
@@ -747,11 +722,6 @@ export default function RequestForm() {
                 Volver al catálogo
               </Link>
             </div>
-            {paymentError && (
-              <div className="alert alert-danger mt-3 mb-0 small" role="alert">
-                {paymentError}
-              </div>
-            )}
           </section>
         ) : (
           <>

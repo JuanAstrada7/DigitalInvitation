@@ -38,13 +38,21 @@ export const createPaymentPreference = async (req, res, next) => {
       });
     }
 
+    const unitPrice = Number(invitation.paymentAmount);
+    if (!Number.isFinite(unitPrice) || unitPrice <= 0) {
+      return res.status(409).json({
+        message: 'El importe todavía no fue acordado. Contactanos para recibir una cotización.',
+      });
+    }
+
     const client = getMercadoPagoClient();
     const preference = new Preference(client);
     const clientUrl = getClientBaseUrl(req);
-    const unitPrice =
-      Number(invitation.price) > 0
-        ? Number(invitation.price)
-        : Number(process.env.DEFAULT_INVITATION_PRICE) || 15000;
+
+    if (!invitation.paymentAmountLockedAt) {
+      invitation.paymentAmountLockedAt = new Date();
+      await invitation.save();
+    }
 
     const notificationUrl = process.env.API_PUBLIC_URL
       ? `${process.env.API_PUBLIC_URL.replace(/\/$/, '')}/api/payments/webhook`
@@ -62,9 +70,9 @@ export const createPaymentPreference = async (req, res, next) => {
       ],
       external_reference: invitation.slug,
       back_urls: {
-        success: `${clientUrl}/solicitar?payment=success&slug=${encodeURIComponent(invitation.slug)}`,
-        pending: `${clientUrl}/solicitar?payment=pending&slug=${encodeURIComponent(invitation.slug)}`,
-        failure: `${clientUrl}/solicitar?payment=failure&slug=${encodeURIComponent(invitation.slug)}`,
+        success: `${clientUrl}/${encodeURIComponent(invitation.slug)}?payment=success`,
+        pending: `${clientUrl}/${encodeURIComponent(invitation.slug)}?payment=pending`,
+        failure: `${clientUrl}/${encodeURIComponent(invitation.slug)}?payment=failure`,
       },
       ...(clientUrl.startsWith('https://') ? { auto_return: 'approved' } : {}),
       ...(notificationUrl ? { notification_url: notificationUrl } : {}),
@@ -76,6 +84,7 @@ export const createPaymentPreference = async (req, res, next) => {
       id: result.id,
       initPoint: result.init_point,
       sandboxInitPoint: result.sandbox_init_point,
+      paymentAmountLockedAt: invitation.paymentAmountLockedAt,
     });
   } catch (error) {
     return next(error);
@@ -98,11 +107,34 @@ export const handleMercadoPagoWebhook = async (req, res) => {
     if (payment?.status === 'approved' && payment?.external_reference) {
       const slug = payment.external_reference.toString().toLowerCase().trim();
       const invitation = await Invitation.findOne({ slug });
-      if (invitation && !invitation.isPaid) {
+      const paidAmount = Number(payment.transaction_amount);
+      const quotedAmount = Number(invitation?.paymentAmount);
+      if (
+        invitation &&
+        !invitation.isPaid &&
+        invitation.status === 'draft' &&
+        invitation.paymentAmountLockedAt &&
+        Number.isFinite(quotedAmount) &&
+        quotedAmount > 0 &&
+        Number.isFinite(paidAmount) &&
+        Math.round((paidAmount + Number.EPSILON) * 100) ===
+          Math.round((quotedAmount + Number.EPSILON) * 100) &&
+        payment.currency_id === 'ARS'
+      ) {
         invitation.isPaid = true;
         invitation.status = 'active';
         invitation.activatedAt = invitation.activatedAt || new Date();
+        if (
+          !['test', 'demo'].includes(invitation.origin) &&
+          !String(invitation.slug || '').startsWith('demo-')
+        ) {
+          invitation.orderStatus = 'completed';
+        }
         await invitation.save();
+      } else if (invitation && !invitation.isPaid && invitation.status === 'draft') {
+        console.error(
+          `Pago aprobado no activado para ${slug}: no coincide con la cotización guardada o no se generó desde el panel.`
+        );
       }
     }
 

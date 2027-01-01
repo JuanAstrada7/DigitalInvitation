@@ -62,7 +62,7 @@ function isDemoInvitation(invitation) {
 export const getInvitationBySlug = async (req, res) => {
   const slug = req.params.slug.toLowerCase().trim();
   const invitation = await Invitation.findOne({ slug }).select(
-    'slug status templateId eventData.eventType eventData.title eventData.hosts eventData.eventDate eventData.dressCode eventData.musicUrl eventData.coverImage eventData.cardBackgroundImage eventData.galleryImages eventData.welcomeMessage eventData.cardPrice locations giftRegistry'
+    'slug status templateId paymentAmount eventData.eventType eventData.title eventData.hosts eventData.eventDate eventData.dressCode eventData.musicUrl eventData.coverImage eventData.cardBackgroundImage eventData.galleryImages eventData.welcomeMessage eventData.cardPrice locations giftRegistry'
   );
 
   if (!invitation) {
@@ -89,6 +89,7 @@ export const getInvitationBySlug = async (req, res) => {
     slug: invitation.slug,
     status: invitation.status,
     templateId: invitation.templateId,
+    paymentAmount: invitation.paymentAmount,
     eventData: {
       eventType: invitation.eventData?.eventType,
       title: invitation.eventData?.title,
@@ -543,6 +544,51 @@ export const updateOrderStatus = async (req, res) => {
     console.error('Error al actualizar seguimiento del pedido:', error);
     return res.status(500).json({
       message: 'Error interno al actualizar el seguimiento del pedido',
+    });
+  }
+};
+
+export const setInvitationPaymentAmount = async (req, res) => {
+  try {
+    const slug = req.params.slug.toLowerCase().trim();
+    const rawAmount = req.body?.paymentAmount;
+    const amount = Number(rawAmount);
+    if (
+      (typeof rawAmount !== 'number' && typeof rawAmount !== 'string') ||
+      !Number.isFinite(amount) ||
+      amount <= 0
+    ) {
+      return res.status(400).json({
+        message: 'El importe acordado debe ser un número mayor que cero',
+      });
+    }
+
+    const invitation = await Invitation.findOne({ slug });
+    if (!invitation) {
+      return res.status(404).json({ message: 'Invitación no encontrada' });
+    }
+
+    if (invitation.isPaid || invitation.status !== 'draft') {
+      return res.status(409).json({
+        message: 'Solo se puede cotizar una invitación en borrador y sin pagar',
+      });
+    }
+    if (invitation.paymentAmountLockedAt) {
+      return res.status(409).json({
+        message: 'Ya se generó un enlace de pago; el importe acordado no se puede modificar',
+      });
+    }
+
+    invitation.paymentAmount = Math.round((amount + Number.EPSILON) * 100) / 100;
+    if (!['test', 'demo'].includes(invitation.origin) && !isDemoInvitation(invitation)) {
+      invitation.orderStatus = 'awaiting_payment';
+    }
+    await invitation.save();
+    return res.json(invitation);
+  } catch (error) {
+    console.error('Error al guardar el importe acordado:', error);
+    return res.status(500).json({
+      message: 'Error interno al guardar el importe acordado',
     });
   }
 };

@@ -13,6 +13,7 @@ import {
   restoreInvitation,
   reactivateInvitation,
   updateOrderStatus,
+  setInvitationPaymentAmount,
   updateInvitation,
   normalizeInvitationSlug,
   validateInvitationSlug,
@@ -280,6 +281,7 @@ test('public invitation responses expose only fields needed by the invitation pa
     slug: 'public-event',
     status: 'active',
     templateId: 'Vintage',
+    paymentAmount: 28500,
     origin: 'web-request',
     orderStatus: 'completed',
     isPaid: true,
@@ -326,6 +328,7 @@ test('public invitation responses expose only fields needed by the invitation pa
       slug: 'public-event',
       status: 'active',
       templateId: 'Vintage',
+      paymentAmount: 28500,
       eventData: {
         eventType: 'wedding',
         title: 'Public event',
@@ -344,9 +347,63 @@ test('public invitation responses expose only fields needed by the invitation pa
     });
     assert.doesNotMatch(selectedFields, /hostContact|hostToken|orderStatus|isPaid|productionNotes/);
     assert.match(selectedFields, /eventData\.cardPrice/);
+    assert.match(selectedFields, /paymentAmount/);
   } finally {
     Invitation.findOne = originalFindOne;
   }
+});
+
+test('admins can save a positive agreed payment amount on an unpaid draft', async () => {
+  let saved = false;
+  const invitation = {
+    slug: 'quoted-event',
+    status: 'draft',
+    origin: 'web-request',
+    isPaid: false,
+    save: async () => {
+      saved = true;
+    },
+  };
+
+  await withFindOne(invitation, async () => {
+    const response = createResponse();
+    await setInvitationPaymentAmount(
+      { params: { slug: 'QUOTED-EVENT' }, body: { paymentAmount: 28500 } },
+      response
+    );
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(saved, true);
+    assert.equal(invitation.paymentAmount, 28500);
+    assert.equal(invitation.orderStatus, 'awaiting_payment');
+  });
+});
+
+test('agreed payment amount cannot be changed after a payment preference was generated', async () => {
+  let saved = false;
+  const invitation = {
+    slug: 'locked-event',
+    status: 'draft',
+    origin: 'web-request',
+    isPaid: false,
+    paymentAmount: 28500,
+    paymentAmountLockedAt: new Date(),
+    save: async () => {
+      saved = true;
+    },
+  };
+
+  await withFindOne(invitation, async () => {
+    const response = createResponse();
+    await setInvitationPaymentAmount(
+      { params: { slug: 'locked-event' }, body: { paymentAmount: 30000 } },
+      response
+    );
+
+    assert.equal(response.statusCode, 409);
+    assert.equal(saved, false);
+    assert.equal(invitation.paymentAmount, 28500);
+  });
 });
 
 test('finalizing disables public access while preserving authorized host access', async () => {

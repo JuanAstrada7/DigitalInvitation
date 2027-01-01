@@ -12,6 +12,7 @@ import {
   restoreInvitation,
   purgeArchivedInvitation,
   updateOrderStatus,
+  setInvitationPaymentAmount,
   updateInvitation,
 } from '../controllers/invitationController.js';
 import { requireAdminAuth, requireHostOrAdminAuth } from '../middleware/auth.js';
@@ -40,6 +41,7 @@ router.patch('/:slug/reactivate', requireAdminAuth, reactivateInvitation);
 router.patch('/:slug/archive', requireAdminAuth, archiveInvitation);
 router.patch('/:slug/restore', requireAdminAuth, restoreInvitation);
 router.delete('/:slug', requireAdminAuth, purgeArchivedInvitation);
+router.patch('/:slug/payment-amount', requireAdminAuth, setInvitationPaymentAmount);
 router.patch('/:slug/order-status', requireAdminAuth, updateOrderStatus);
 
 export default router;

@@ -45,6 +45,15 @@ const invitationSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    paymentAmount: {
+      type: Number,
+      default: null,
+      min: 0,
+    },
+    paymentAmountLockedAt: {
+      type: Date,
+      default: null,
+    },
     hostToken: {
       type: String,
       default: () => crypto.randomBytes(24).toString('hex'),

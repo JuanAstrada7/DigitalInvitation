@@ -15,7 +15,9 @@ import {
   restoreInvitation,
   purgeArchivedInvitation,
   updateOrderStatus,
+  setInvitationPaymentAmount,
   listInvitations,
+  createPaymentPreference,
   getAdminToken,
   setAdminToken,
   clearAdminToken,
@@ -151,6 +153,10 @@ export default function Dashboard() {
   const [activating, setActivating] = useState(false);
   const [changingVisibility, setChangingVisibility] = useState(false);
   const [updatingOrderStatus, setUpdatingOrderStatus] = useState(false);
+  const [paymentAmountDraft, setPaymentAmountDraft] = useState(null);
+  const [savingPaymentAmount, setSavingPaymentAmount] = useState(false);
+  const [creatingPaymentLink, setCreatingPaymentLink] = useState(false);
+  const [paymentLink, setPaymentLink] = useState("");
 
   const [savedToken, setSavedToken] = useState(() => queryToken || getAdminToken());
   const [adminTokenInput, setAdminTokenInput] = useState(
@@ -168,6 +174,13 @@ export default function Dashboard() {
   );
   const [currentPage, setCurrentPage] = useState(1);
   const [totalOrders, setTotalOrders] = useState(0);
+  const paymentAmountInput =
+    paymentAmountDraft?.slug === invitation?.slug &&
+    paymentAmountDraft?.savedAmount === String(invitation?.paymentAmount ?? "")
+      ? paymentAmountDraft.value
+      : invitation?.paymentAmount == null
+      ? ""
+      : String(invitation.paymentAmount);
 
   // Crear borrador manual (usando los 11 modelos reales de CATALOG_MODELS)
   const [slug, setSlug] = useState("");
@@ -318,6 +331,8 @@ export default function Dashboard() {
   }
 
   async function selectInvitation(targetOrItem, shouldScroll = false) {
+    setPaymentAmountDraft(null);
+    setPaymentLink("");
     if (targetOrItem && typeof targetOrItem === "object") {
       setSelectedSlug(targetOrItem.slug);
       setInvitation(targetOrItem);
@@ -377,6 +392,8 @@ export default function Dashboard() {
     setLoadingOrders(false);
     setInvitation(null);
     setSelectedSlug("");
+    setPaymentLink("");
+    setPaymentAmountDraft(null);
   }
 
   async function copyHostPanelLink(inv) {
@@ -435,6 +452,8 @@ export default function Dashboard() {
     try {
       const res = await createAdminInvitation(payload);
       const createdInv = res.invitation || res;
+      setPaymentLink("");
+      setPaymentAmountDraft(null);
       setInvitation(createdInv);
       setSelectedSlug(createdInv.slug);
 
@@ -691,6 +710,68 @@ export default function Dashboard() {
     }
   }
 
+  async function handleSavePaymentAmount(e) {
+    e.preventDefault();
+    if (!invitation?.slug) return;
+
+    setSavingPaymentAmount(true);
+    setPaymentLink("");
+    try {
+      const updated = await setInvitationPaymentAmount(
+        invitation.slug,
+        Number(paymentAmountInput)
+      );
+      setInvitation(updated);
+      await fetchAdminOrders();
+      Swal.fire({
+        icon: "success",
+        title: "Importe acordado guardado",
+        timer: 1100,
+        showConfirmButton: false,
+      });
+    } catch (err) {
+      Swal.fire({
+        icon: "error",
+        title: "No se pudo guardar el importe",
+        text: err.message,
+      });
+    } finally {
+      setSavingPaymentAmount(false);
+    }
+  }
+
+  async function handleGeneratePaymentLink() {
+    if (!invitation?.slug) return;
+
+    setCreatingPaymentLink(true);
+    try {
+      const preference = await createPaymentPreference(invitation.slug);
+      const checkoutUrl = preference.initPoint || preference.sandboxInitPoint;
+      if (!checkoutUrl) {
+        throw new Error("Mercado Pago no devolvió un enlace de pago.");
+      }
+      setPaymentLink(checkoutUrl);
+      setInvitation((current) =>
+        current
+          ? {
+              ...current,
+              paymentAmountLockedAt:
+                preference.paymentAmountLockedAt || new Date().toISOString(),
+            }
+          : current
+      );
+      await fetchAdminOrders();
+    } catch (err) {
+      Swal.fire({
+        icon: "error",
+        title: "No se pudo generar el enlace de pago",
+        text: err.message,
+      });
+    } finally {
+      setCreatingPaymentLink(false);
+    }
+  }
+
   const selectedWaUrl = invitation?.hostContact?.whatsapp
     ? buildClientWhatsAppUrl(
         invitation.hostContact.whatsapp,
@@ -703,6 +784,19 @@ export default function Dashboard() {
         }): ${window.location.origin}/${invitation.slug}`
       )
     : "";
+  const quoteWhatsAppUrl =
+    paymentLink && invitation?.hostContact?.whatsapp
+      ? buildClientWhatsAppUrl(
+          invitation.hostContact.whatsapp,
+          `¡Hola ${invitation.hostContact?.name || ""}! Te compartimos la cotización acordada para ${
+            invitation.eventData?.title || invitation.slug
+          }: ${new Intl.NumberFormat("es-AR", {
+            style: "currency",
+            currency: "ARS",
+            maximumFractionDigits: 2,
+          }).format(Number(invitation.paymentAmount))}. Podés completar el pago de forma segura en Mercado Pago: ${paymentLink}`
+        )
+      : "";
 
   const selectedLocations = invitation?.locations || {};
   const locationEntries = Object.entries(selectedLocations).filter(
@@ -1251,6 +1345,127 @@ export default function Dashboard() {
                 )}
               </div>
             )}
+
+            {hasAdminToken &&
+              invitation.status === "draft" &&
+              !invitation.isPaid &&
+              invitation.origin !== "test" &&
+              !isDemoInvitation(invitation) && (
+                <section className="alert alert-info mb-3" aria-labelledby="payment-quote-title">
+                  <h3 id="payment-quote-title" className="h6 fw-bold">
+                    Cotización y pago
+                  </h3>
+                  <p className="small mb-3">
+                    Guardá el importe que acordaste con el cliente. Después
+                    generá el enlace de Mercado Pago para enviárselo.
+                  </p>
+                  <form
+                    className="row g-2 align-items-end"
+                    onSubmit={handleSavePaymentAmount}
+                  >
+                    <div className="col-sm-6 col-md-4">
+                      <label
+                        className="form-label small fw-semibold"
+                        htmlFor="agreed-payment-amount"
+                      >
+                        Importe acordado (ARS)
+                      </label>
+                      <input
+                        id="agreed-payment-amount"
+                        type="number"
+                        min="0.01"
+                        step="0.01"
+                        inputMode="decimal"
+                        className="form-control"
+                        value={paymentAmountInput}
+                        disabled={
+                          savingPaymentAmount ||
+                          Boolean(invitation.paymentAmountLockedAt)
+                        }
+                        onChange={(e) =>
+                          setPaymentAmountDraft({
+                            slug: invitation.slug,
+                            savedAmount: String(invitation.paymentAmount ?? ""),
+                            value: e.target.value,
+                          })
+                        }
+                        required
+                      />
+                    </div>
+                    {!invitation.paymentAmountLockedAt && (
+                      <div className="col-auto">
+                        <button
+                          type="submit"
+                          className="btn btn-outline-primary"
+                          disabled={savingPaymentAmount || !paymentAmountInput}
+                        >
+                          {savingPaymentAmount
+                            ? "Guardando..."
+                            : "Guardar importe"}
+                        </button>
+                      </div>
+                    )}
+                  </form>
+                  {invitation.paymentAmountLockedAt && (
+                    <p className="small text-muted mt-2 mb-0">
+                      El importe quedó bloqueado al generar el primer enlace de
+                      pago para evitar diferencias en una compra pendiente.
+                    </p>
+                  )}
+                  {Number(invitation.paymentAmount) > 0 && (
+                    <div className="d-flex flex-wrap align-items-center gap-2 mt-3">
+                      <strong>
+                        Cotización:{" "}
+                        {new Intl.NumberFormat("es-AR", {
+                          style: "currency",
+                          currency: "ARS",
+                          maximumFractionDigits: 2,
+                        }).format(Number(invitation.paymentAmount))}
+                      </strong>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        disabled={
+                          creatingPaymentLink ||
+                          savingPaymentAmount ||
+                          Number(invitation.paymentAmount) <= 0 ||
+                          Number(paymentAmountInput) !==
+                            Number(invitation.paymentAmount)
+                        }
+                        onClick={handleGeneratePaymentLink}
+                      >
+                        {creatingPaymentLink
+                          ? "Generando enlace..."
+                          : paymentLink
+                          ? "Generar otro enlace"
+                          : "Generar enlace de Mercado Pago"}
+                      </button>
+                      {paymentLink && (
+                        <>
+                          <a
+                            href={paymentLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="btn btn-outline-primary btn-sm"
+                          >
+                            Abrir enlace
+                          </a>
+                          {quoteWhatsAppUrl && (
+                            <a
+                              href={quoteWhatsAppUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="btn btn-outline-success btn-sm"
+                            >
+                              Enviar cotización por WhatsApp
+                            </a>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  )}
+                </section>
+              )}
 
             {/* Acciones principales */}
             <div className="d-flex flex-wrap gap-2 pt-3 border-top">
