@@ -577,12 +577,17 @@ export default function RequestForm() {
     .filter(Boolean)
     .join("\n");
 
+  const draftPublicUrl =
+    createdOrder && typeof window !== "undefined"
+      ? `${window.location.origin}/${createdOrder.slug}`
+      : "";
+
   const whatsappSummaryText = createdOrder
     ? `¡Hola! Acabo de enviar mi solicitud de invitación digital.\n• Código: ${
         createdOrder.slug
       }\n• Modelo: ${selectedModel.name} (${templateId})\n• Evento: ${title}\n• Nombre: ${hostName}${
         extraReferences ? `\n${extraReferences}` : ""
-      }\nQuedo a la espera del demo para revisarlo.`
+      }\n• Enlace al borrador: ${draftPublicUrl}\nQuedo a la espera del demo para revisarlo.`
     : `¡Hola! Quiero pedir el modelo *${selectedModel.name}* (${templateId}).\n• Evento: ${
         title || eventCopy.label
       }\n• Fecha: ${eventDate ? formatPreviewDate(eventDate) : "A definir"}\n• Mi nombre: ${
@@ -608,11 +613,6 @@ export default function RequestForm() {
   const completedRequiredCount = requiredChecklist.filter((item) => item.done).length;
   const formattedPreviewDate = formatPreviewDate(eventDate);
 
-  const draftPublicUrl =
-    createdOrder && typeof window !== "undefined"
-      ? `${window.location.origin}/${createdOrder.slug}`
-      : "";
-
   return (
     <div className="app-surface catalog-page request-page">
       <RequestBrandNavbar />
@@ -631,6 +631,12 @@ export default function RequestForm() {
               <strong>{selectedModel.name}</strong>, tus datos y las fotos
               adjuntas. Todavía no está activa para compartir con tus invitados.
             </p>
+            <div className="alert alert-info text-start small mx-auto mb-4">
+              <strong>Guardá el enlace de tu borrador</strong> para volver a tu
+              pedido. Si nos escribís por WhatsApp, el mensaje incluirá el
+              código y el enlace. Si lo perdés, contactanos con tu nombre y el
+              título del evento para ayudarte a recuperarlo.
+            </div>
 
             <div className="request-success__code-box mx-auto mb-4">
               <span className="small text-muted d-block mb-1">
