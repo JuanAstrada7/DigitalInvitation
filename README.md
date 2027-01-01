@@ -124,8 +124,16 @@ La integración automática de Mercado Pago se agrega después de estabilizar es
 
 - La API debe iniciarse con `npm start`.
 - La API necesita acceso persistente a MongoDB.
-- El frontend necesita un rewrite a `index.html` para las rutas `/dashboard`,
-  `/panel/:slug`, `/solicitar` y `/:slug`.
+- Si desplegás el frontend en Vercel con `client/` como directorio raíz,
+  `client/vercel.json` configura los rewrites de las rutas de React Router
+  (`/dashboard`, `/panel/:slug`, `/solicitar` y `/:slug`).
+- En Vercel, definí `VITE_API_URL` como el origen HTTPS público de la API
+  (por ejemplo, `https://api.example.com`, sin `/api` al final) para el entorno
+  de producción y volvé a desplegar el frontend después de guardarlo.
 - Configurá `CLIENT_URL` o `CLIENT_URLS` con los dominios HTTPS reales.
-- Configurá `VITE_API_URL` con el dominio público HTTPS de la API.
 - Definí `ADMIN_TOKEN` con un secreto aleatorio fuerte y no lo compartas.
+
+El valor de `CLIENT_URL`/`CLIENT_URLS` en el servidor debe coincidir exactamente
+con el origen del frontend (esquema y dominio, sin una ruta final). La API debe
+responder en `/api/health`; verificá también que los demos estén cargados en la
+base de datos de producción.
